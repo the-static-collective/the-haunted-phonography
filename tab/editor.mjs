@@ -5,6 +5,7 @@ import {answerChannel,blankAnswer,normalizeSession,resolveSession,sessionJson,se
 import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
 import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {createSound} from './audio.mjs';
+import {extractRiffFragment,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
 import {DRUM_STEPS,KIT,editDrums,normalizeDrums,seedDrums} from '../src/tab-drums.mjs';
 
 const $=id=>document.getElementById(id);
@@ -23,6 +24,9 @@ const answerTab=()=>state.answer??blankAnswer(state.lead);
 const drums=()=>state.drums??{bars:state.lead.bars,hits:[]};
 let drumCursor={row:0,step:0};
 const drafts=new Map();
+const shareBase=document.querySelector('meta[name=riff-share-base]').content||
+  (location.protocol==='http:'||location.protocol==='https:'?location.origin+location.pathname:'');
+let incoming=null,locked=false,baseSong=null;
 let here={string:0,step:0}, prior=[], next=[], cells=[], playing=null, pending=null;
 let anchor=here, selected=[here], clipboard=[], drag=null, ignoreClick=false;
 let reply=null,playOffset=0;
@@ -51,12 +55,14 @@ function snapshot() {
   return {lead,answer,drums,track,name};
 }
 function commitSession(changes) {
+  if(locked)return false;
   const old=snapshot(), updated={...old,...changes};
   if(JSON.stringify(old)===JSON.stringify(updated)) return false;
   prior=[...prior.slice(-95),old];
   next=[];
   clearReply();
   Object.assign(state,updated);
+  clearRiffOutput();
   paint();
   return true;
 }
@@ -65,6 +71,7 @@ function commit(tab) {
   return commitSession({[state.track]:tab});
 }
 function history(redo=false) {
+  if(locked)return;
   finish();
   const [from,to]=redo?[next,prior]:[prior,next];
   if (!from.length) return;
@@ -72,6 +79,7 @@ function history(redo=false) {
   to.push(snapshot());
   const oldTrack=state.track;
   Object.assign(state,from.pop());
+  clearRiffOutput();
   if(oldTrack!==state.track) resetSelection();
   paint();
 }
@@ -201,7 +209,7 @@ function showTuning() {
 }
 
 function switchInstrument(kind) {
-  if(instrument()===kind) return;
+  if(locked||instrument()===kind) return;
   finish();
   clearReply();
   drafts.set(instrument(),{...snapshot(),prior,next,clipboard});
@@ -210,6 +218,7 @@ function switchInstrument(kind) {
   };
   const {lead,answer,drums,track,name}=draft;
   Object.assign(state,{lead,answer,drums,track,name});
+  clearRiffOutput();
   ({prior,next,clipboard}=draft);
   resetSelection();
   grid.parentElement.scrollLeft=0;
@@ -230,9 +239,12 @@ function paint() {
   grid.toggleAttribute('data-drums',drumView);
   for(const id of ['lead','answer','drums']) $('track-'+id).setAttribute('aria-pressed',String(id===state.track));
   for(const id of ['fret-tools','tab-selection','tab-answer','tuning-control','keep-pitch-control'])
-    $(id).hidden=drumView;
-  for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView;
-  $('drum-tools').hidden=$('drum-hint').hidden=!drumView;
+    $(id).hidden=drumView||locked;
+  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions'])
+    $(id).hidden=locked;
+  grid.inert=locked;
+  for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView||locked;
+  $('drum-tools').hidden=$('drum-hint').hidden=!drumView||locked;
   $('answer').disabled=state.track!=='lead';
   $('track-summary').textContent=reply?'Answer preview · not saved':
     `${state.lead.notes.length} original · ${state.answer?.notes.length??0} answer · ${drums().hits.length} drum hits`;
@@ -378,7 +390,7 @@ function pointFor(target) {
 }
 
 grid.addEventListener('pointerdown',e=>{
-  if(state.track==='drums')return;
+  if(locked||state.track==='drums')return;
   ignoreClick=false;
   drag=null;
   if(e.pointerType!=='mouse'||e.button!==0||e.shiftKey||e.ctrlKey||e.metaKey) return;
@@ -408,6 +420,7 @@ function endDrag(e) {
 document.addEventListener('pointerup',endDrag);
 document.addEventListener('pointercancel',endDrag);
 grid.addEventListener('click',e=>{
+  if(locked)return;
   if(state.track==='drums'){
     const pad=e.target.closest('[data-drum-pad]');
     if(pad){sound.auditionDrum(pad.dataset.drumPad,$('drum-level').value).catch(report);return;}
@@ -421,6 +434,7 @@ grid.addEventListener('click',e=>{
   if(point) select(point,{extend:e.shiftKey||$('extend').checked,toggle:e.ctrlKey||e.metaKey});
 });
 grid.addEventListener('keydown',e=>{
+  if(locked)return;
   if(state.track==='drums'){
     const cell=e.target.closest('[data-drum-step]');
     if(!cell||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -617,10 +631,111 @@ on('file',async e=>{
   if (!file) return;
   if(file.size>256*1024) throw new Error('Tab file exceeds the 256 KiB limit.');
   const session=normalizeSession(JSON.parse(await file.text()));
+  incoming=null;
+  baseSong=null;
+  $('riff-incoming').hidden=true;
+  $('make-turn-link').textContent='Make turn link';
   finish();
   switchInstrument(session.lead.instrument??'guitar');
   resetSelection();
   commitSession({...session,drums:session.drums??null,track:'lead',name:file.name.replace(/(?:\.tab)?\.json$/i,'')||'Opened tab'});
+  $('riff-name').value=state.name;
   message('Tab opened.');
 },'change');
+
+const riffMessage=s=>{$('riff-feedback').textContent=s;};
+function clearRiffOutput() {
+  $('riff-result').hidden=true;
+  $('riff-out').value='';
+}
+function presentRiff() {
+  if(!location.hash.startsWith('#riff=')) return;
+  try {
+    incoming=readRiff(location.hash);
+    const session=incoming.session;
+    Object.assign(state,{...session,drums:session.drums??null,track:'lead',name:incoming.name});
+    baseSong=sessionJson(session);
+    locked=true;
+    $('riff-incoming').hidden=false;
+    $('riff-lane').textContent=incoming.mode==='listen'?'LISTENING COPY':incoming.parent?'A RIFF CAME BACK':'YOUR TURN IS WAITING';
+    $('riff-title').textContent=incoming.name;
+    $('riff-lineage').textContent=incoming.mode==='listen'
+      ?'Press Play to hear this fixed version.'
+      :incoming.parent?`A new version from ${incoming.parent.slice(0,12)}. Hear it first, or make another turn.`
+        :'Press Play to hear it. Start your own turn when you’re ready.';
+    $('riff-turn').hidden=incoming.mode!=='turn';
+  } catch {
+    $('riff-incoming').hidden=false;
+    $('riff-lane').textContent='LINK COULD NOT OPEN';
+    $('riff-title').textContent='That riff link is incomplete or unreadable.';
+    $('riff-lineage').textContent='Ask for the full link, or a .tab.json file. The demo below is not the shared riff.';
+  }
+}
+on('riff-turn',()=>{
+  if(!locked||incoming?.mode!=='turn')return;
+  locked=false;
+  $('riff-turn').hidden=true;
+  $('riff-lane').textContent='YOUR TURN';
+  $('riff-lineage').textContent='Edit this copy, then make a return link. The version you opened stays unchanged.';
+  $('make-turn-link').textContent='Make return link';
+  paint();
+  $('track-drums').focus();
+});
+async function makeRiffLink(mode) {
+  clearRiffOutput();
+  if(locked)return;
+  if(!shareBase){riffMessage('No web address is configured in this copy. Share a saved tab file instead.');return;}
+  finish();
+  const session=snapshot();
+  const name=$('riff-name').value;
+  if(!resolveSession(session).events.length){riffMessage('Add a note before making a link.');return;}
+  if(mode==='turn'&&baseSong===sessionJson(session)){
+    riffMessage('Make a musical change before you pass it back.');return;
+  }
+  const parent=incoming?.mode==='turn'?await songId(incoming.session):null;
+  if(sessionJson(session)!==sessionJson(state)||name!==$('riff-name').value)return;
+  let fragment;
+  try{fragment=riffFragment(session,{mode,name,parent});}
+  catch(e){riffMessage(e.message);return;}
+  const link=new URL(shareBase);
+  link.hash=fragment;
+  $('riff-out').value=link.href;
+  $('riff-out-label').textContent=mode==='listen'?'Listening link':parent?'Return link':'Turn link';
+  $('riff-result').hidden=false;
+  riffMessage('Link ready. Copy it and send it yourself.');
+}
+on('make-turn-link',()=>makeRiffLink('turn'));
+on('make-listen-link',()=>makeRiffLink('listen'));
+on('riff-copy',async ()=>{
+  const output=$('riff-out');
+  if(!output.value)return;
+  output.select();
+  try {
+    if(navigator.clipboard)await navigator.clipboard.writeText(output.value);
+    else if(!document.execCommand('copy'))throw new Error('clipboard');
+    riffMessage('Copied. Paste the link where you want to send it.');
+  } catch {riffMessage('Link selected. Press Ctrl+C or ⌘C to copy it.');}
+});
+on('riff-name',clearRiffOutput,'input');
+on('riff-open',e=>{
+  e.preventDefault();
+  let fragment;
+  try{fragment=extractRiffFragment($('riff-in').value);}
+  catch{riffMessage('That riff link could not open. Check that you copied the whole link.');return;}
+  const local=new URL(location.href);
+  local.hash=fragment;
+  window.open(local.href,'_blank','noopener');
+  riffMessage('Opened a separate copy. This tab stayed unchanged.');
+},'submit');
+const initialRiffHash=location.hash;
+window.addEventListener('hashchange',()=>{
+  const changed=location.hash;
+  $('riff-new-address').hidden=true;
+  if(changed===initialRiffHash||!changed.startsWith('#riff='))return;
+  const local=new URL(location.href);
+  $('riff-separate').href=local.href;
+  $('riff-new-address').hidden=false;
+});
+presentRiff();
+$('riff-name').value=state.name;
 paint();

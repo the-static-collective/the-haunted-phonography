@@ -4,7 +4,10 @@ import {execFileSync} from 'node:child_process';
 import {readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 
-const [out,bundler='esbuild']=process.argv.slice(2);
+const [out,bundler='esbuild',shareBase='']=process.argv.slice(2);
+const shareUrl=shareBase?new URL(shareBase):null;
+if(shareUrl&&(shareUrl.protocol!=='https:'||shareUrl.username||shareUrl.password||shareUrl.search||shareUrl.hash||
+  !/^[a-zA-Z0-9./:_-]+$/.test(shareUrl.href))) throw new Error('Use a plain HTTPS URL for sharing.');
 if(!out) throw new Error('Use: node scripts/pack-tab.mjs OUTPUT.html [path-to-esbuild]');
 const root=fileURLToPath(new URL('../',import.meta.url));
 const script=execFileSync(bundler,[
@@ -17,6 +20,7 @@ const scriptTag='<script type="module" src="./editor.mjs"></script>';
 if(!template.includes(styleTag)||!template.includes(scriptTag)||/<\/(?:script|style)/i.test(css+script)) {
   throw new Error('Tab template no longer has the expected inline boundaries.');
 }
-const html=template.replace(styleTag,()=>`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">\n<style>${css}</style>`)
+const html=template.replace('name="riff-share-base" content=""',()=>`name="riff-share-base" content="${shareUrl?.href??''}"`)
+  .replace(styleTag,()=>`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">\n<style>${css}</style>`)
   .replace(scriptTag,()=>`<script>${script}</script>`);
 await writeFile(out,html,{flag:'wx'});

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="riff-share-base" content="">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tab Phonograph • Haunted Phonography</title>
 <link rel="stylesheet" href="./tab.css">
@@ -17,14 +19,23 @@
     <p>Pick a string. Type a fret. Hear it.</p></div>
     <div class="disc" aria-hidden="true"><i></i></div>
   </section>
+  <p id="riff-new-address" class="riff-panel" hidden>A different riff link is ready.
+    <a id="riff-separate" target="_blank" rel="noopener noreferrer">Open it in a separate tab</a> to keep this draft open.
+  </p>
+  <section id="riff-incoming" class="riff-panel" aria-label="Shared riff" hidden>
+    <p id="riff-lane" class="eyebrow"></p>
+    <h2 id="riff-title"></h2>
+    <p id="riff-lineage"></p>
+    <button id="riff-turn" class="primary" type="button" hidden>Start my turn</button>
+  </section>
   <section class="deck" aria-label="Tab editor">
     <div class="tools transport">
       <button id="play" class="primary" type="button">Play</button>
       <label class="loop"><input id="solo" type="checkbox"> Only this track</label>
       <button id="stop" type="button">Stop</button>
       <label class="loop"><input id="loop" type="checkbox"> Loop</label>
-      <label class="control">Tempo <input id="tempo" type="number" min="35" max="300" aria-label="Tempo in BPM"> BPM</label>
-      <label class="control">Instrument <select id="instrument" aria-label="Instrument">
+      <label class="control" id="tempo-control">Tempo <input id="tempo" type="number" min="35" max="300" aria-label="Tempo in BPM"> BPM</label>
+      <label class="control" id="instrument-control">Instrument <select id="instrument" aria-label="Instrument">
         <option value="guitar">Guitar</option><option value="ukulele">Ukulele</option>
       </select></label>
       <label class="control" id="tuning-control">Tuning <select id="tuning" aria-label="Tuning">
@@ -60,7 +71,7 @@
       </select></label>
       <form id="entry"><label class="control">Fret <input id="fret" type="number" inputmode="numeric" min="0" max="24" required placeholder="0–24"></label><button type="submit">Set</button></form>
     </div>
-    <div class="tools edit actions">
+    <div id="working-actions" class="tools edit actions">
       <button id="undo" type="button">Undo</button>
       <button id="redo" type="button">Redo</button>
       <button id="bar" type="button">+ Bar</button>
@@ -84,7 +95,7 @@
     <p id="drum-hint" class="hint" hidden>Tap a drum name to hear it. Tap cells to place or remove hits. <kbd>Shift</kbd> + click adds a quiet ghost hit. <kbd>1</kbd> ghost · <kbd>2</kbd> normal · <kbd>3</kbd> accent. One cell is a sixteenth note.</p>
     <p id="status" role="status"></p>
   </section>
-  <footer class="tools">
+  <footer id="file-tools" class="tools">
     <button id="blank" type="button" title="Start over on all tracks">New tab</button>
     <button id="demo" type="button" title="Replace all tracks with the demo">Load demo</button>
     <label class="file button">Open tab <input id="file" aria-label="Open tab file" type="file" accept=".json,application/json"></label>
@@ -92,6 +103,32 @@
     <button id="midi" class="outline" type="button">Export MIDI</button>
     <button id="receipt" type="button">Save receipt</button>
   </footer>
+  <section id="riff-sharing" class="riff-panel" aria-label="Pass the Riff">
+    <h2>Pass the Riff</h2>
+    <p id="riff-intro">Send a playable copy. Their turn comes back as a new link.</p>
+    <label for="riff-name">Link title</label>
+    <input id="riff-name" class="riff-name" type="text" maxlength="72" spellcheck="false">
+    <div class="tools">
+      <button id="make-turn-link" class="primary" type="button">Make turn link</button>
+      <button id="make-listen-link" type="button">Make listening link</button>
+    </div>
+    <div id="riff-result" hidden>
+      <label for="riff-out" id="riff-out-label">Shareable link</label>
+      <div class="tools riff-link-row">
+        <input id="riff-out" type="text" readonly spellcheck="false">
+        <button id="riff-copy" type="button">Copy link</button>
+      </div>
+    </div>
+    <form id="riff-open">
+      <label for="riff-in">Got a riff link back?</label>
+      <div class="tools riff-link-row">
+        <input id="riff-in" type="text" placeholder="Paste the link" maxlength="7712" required spellcheck="false">
+        <button type="submit">Open in a new tab</button>
+      </div>
+    </form>
+    <p id="riff-feedback" role="status"></p>
+    <p id="riff-privacy">Anyone with a link can hear that snapshot. Links contain the notes, can be forwarded, and can't be recalled. The app does not upload the song.</p>
+  </section>
   <p class="endnote">Files stay on this device. Save your tab to keep editing it later. MIDI keeps the notes, not the fret positions.</p>
 </main>
 <script type="module" src="./editor.mjs"></script>

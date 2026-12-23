@@ -172,3 +172,24 @@ npm test
 Open the generated HTML directly; it needs no server or assets. The saved
 HTML has a policy that blocks network requests. The build refuses to
 overwrite an existing file.
+
+## Pass the Riff
+
+**Make turn link** packages the saved-in-the-grid version of Original,
+Answer and Haunted Drums. Play it in any recent browser, then choose
+**Start my turn** to edit a separate copy. After changing the music, make
+a **return link**. The received link remains the old version. Paste a
+return link into Tab Phonograph and open it in a new tab, or save the
+returned score as an editable `.tab.json` file.
+
+**Make listening link** opens in a playback-only view without editing
+controls. This is a view mode, not access control: anyone the link
+reaches can read the notes in it. Links are not revocable. There is no
+account, inbox, server-side song storage, public song directory, or
+automatic merge. A return carries a fingerprint of its immediate parent
+song for orientation, not proof of the sender's identity. For songs too
+large for the link, share a tab file instead.
+
+The same application runs at the HTTPS origin used for sharing and in
+the standalone offline HTML. To point an offline build at that origin,
+pass it as an optional third argument to `scripts/pack-tab.mjs`.
