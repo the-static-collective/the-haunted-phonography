@@ -220,6 +220,27 @@
     </div>
     <p id="stage-feedback" role="status"></p>
   </details>
+  <details id="clip-door" class="riff-panel" aria-label="Record a Clip">
+    <summary>Record a Clip · preserve or translate</summary>
+    <p>Record once, then keep the actual sound or turn a single-note melody into a MIDI proposal. Both are yours.</p>
+    <div class="tools"><button id="clip-record" class="primary" type="button">Record clip</button><button id="clip-stop-record" type="button">Stop recording</button><label class="file button">Choose recorded audio <input id="clip-open" aria-label="Choose recorded audio" type="file" accept="audio/*,.wav,.webm,.ogg,.mp3,.m4a"></label></div>
+    <div id="clip-actions" hidden>
+      <p id="clip-summary"></p>
+      <audio id="clip-player" controls preload="metadata"></audio>
+      <div class="clip-fork">
+        <section><h3>Preserve clip</h3><p>Keep original bytes, format and a receipt. No conversion.</p><button id="clip-preserve" class="primary" type="button">Preserve clip ZIP</button><button id="clip-original" type="button">Save original audio</button></section>
+        <section><h3>Translate to MIDI</h3><p>Estimate pitches and timing for single-note playing. Keep, change or omit each proposed note.</p><button id="clip-translate" class="primary" type="button">Translate to MIDI</button></section>
+      </div>
+      <div id="clip-review" hidden>
+        <p id="clip-diagnostics"></p>
+        <div id="clip-proposals" aria-label="MIDI note review"></div>
+        <div class="tools"><button id="clip-hear-midi" type="button">Hear MIDI proposal</button><button id="clip-midi" class="primary" type="button">Export reviewed MIDI</button><button id="clip-midi-receipt" type="button">Save MIDI receipt</button></div>
+      </div>
+      <button id="clip-clear" type="button">Discard local clip / start another</button>
+    </div>
+    <p id="clip-status" role="status"></p>
+    <p class="hint">Recordings are capped at 30 seconds. Mic access happens only when you press Record and approve the browser. Nothing uploads. Single-note humming or playing works best; chords, percussion, bends and uncertain pitches are not reliably transcribed. Preserve before closing if you want to keep the sound.</p>
+  </details>
   <details id="bandmate" class="riff-panel" aria-label="Haunted Bandmate">
     <summary>Haunted Bandmate · answer my recording</summary>
     <p>Choose a recorded riff as a 44.1 kHz 16-bit PCM WAV (mono or stereo, short clip). Field Answer listens locally and proposes music in response.</p>

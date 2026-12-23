@@ -7,6 +7,7 @@ import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {draftRing,hearRing,keepRing} from '../src/tab-ring.mjs';
 import {createRoom,roomInvitation,addRoomTake,compareRoom,proposeReunion,keepReunion,openRoom,roomJson} from '../src/tab-room.mjs';
 import {stageSource,planStage,makeStagePackage,STAGE_PARTS} from '../src/tab-stage.mjs';
+import {initClipDoor} from './clip-ui.mjs';
 import {initBandmate} from './bandmate-ui.mjs';
 import {initSongGrove} from './grove-ui.mjs';
 import {initFoundry} from './foundry-ui.mjs';
@@ -252,7 +253,7 @@ function paint() {
   for(const id of ['lead','answer','drums']) $('track-'+id).setAttribute('aria-pressed',String(id===state.track));
   for(const id of ['fret-tools','tab-selection','tab-answer','tuning-control','keep-pitch-control'])
     $(id).hidden=drumView||locked;
-  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions','rehearsal','stage','foundry','bandmate','song-grove'])
+  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions','rehearsal','stage','foundry','bandmate','song-grove','clip-door'])
     $(id).hidden=locked;
   grid.inert=locked;
   for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView||locked;
@@ -982,6 +983,7 @@ window.addEventListener('hashchange',()=>{
 const sidePlay=async p=>{sound.stop();roomAudition=true;await sound.play(p,()=>false);};
 initFoundry({play:sidePlay,audition:p=>sound.audition(p),stop:()=>sound.stop(),download});
 initBandmate({play:sidePlay,stop:()=>sound.stop(),download});
+initClipDoor({play:sidePlay,stop:()=>sound.stop(),download});
 initSongGrove({play:sidePlay,stop:()=>sound.stop(),download,snapshot:()=>{finish();return snapshot();},
   edit:(s,name)=>{finish();resetSelection();commitSession({...s,drums:s.drums??null,track:'lead',name});
     incoming=null;baseSong=null;$('riff-incoming').hidden=true;$('make-turn-link').textContent='Make turn link';$('riff-name').value=name;}});

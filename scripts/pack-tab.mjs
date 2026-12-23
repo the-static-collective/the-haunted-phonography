@@ -21,6 +21,6 @@ if(!template.includes(styleTag)||!template.includes(scriptTag)||/<\/(?:script|st
   throw new Error('Tab template no longer has the expected inline boundaries.');
 }
 const html=template.replace('name="riff-share-base" content=""',()=>`name="riff-share-base" content="${shareUrl?.href??''}"`)
-  .replace(styleTag,()=>`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">\n<style>${css}</style>`)
+  .replace(styleTag,()=>`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:">\n<style>${css}</style>`)
   .replace(scriptTag,()=>`<script>${script}</script>`);
 await writeFile(out,html,{flag:'wx'});

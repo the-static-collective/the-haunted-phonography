@@ -168,7 +168,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-013.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-014.html /path/to/esbuild
 npm test
 ```
 
@@ -405,3 +405,55 @@ Browser round trip: build and translate a harp melody, create custom
 bells, feed a WAV to native Field Answer, Keep and repeat its HAUNT
 memory, then grow two different branches from one root and cold-open
 one sibling. Verified offline on four surfaces, no network.
+
+## 014: Record a Clip
+
+Open **Record a Clip**. Press **Record clip** and approve the browser's
+microphone permission, then Stop recording (automatic stop around 30
+seconds). Or choose an existing audio file. Recording only begins on
+that explicit action, uses audio only, and stops all microphone tracks
+when completed. The browser chooses a supported recording format;
+this is not guaranteed to be WAV or lossless. The local audio player
+lets you hear the original. If microphone or decoding support is
+unavailable, choosing an already recorded audio file can still preserve
+its bytes. Nothing is uploaded. The standalone document permits only
+local Blob media in addition to its existing inline code and styles.
+
+Two independent doors, neither changes the original bytes:
+
+* **Preserve clip ZIP** contains the precise captured file and SHA-256
+  custody receipt, including the browser-declared MIME type, length and
+  source kind. Save original audio downloads just those bytes. No
+  recording date, person, pitch interpretation or signature is inferred.
+  The ZIP can be extracted anywhere; reopening the audio works without
+  the receipt or MIDI.
+* **Translate to MIDI** decodes audio locally to PCM, normally at
+  16 kHz. It proposes a sustained single-note melody (55–1200 Hz) using
+  a bounded YIN-like periodicity calculation, amplitude gate and
+  fundamental-energy criterion. Stereo uses the more energetic
+  channel, not an invented stereo-to-melody mix. It rejects silent,
+  ambiguous or too-short segments; a single uncertain window between
+  identical stable estimates may be bridged and is counted. It does
+  not claim accurate polyphony, attacks, bends, percussion, absolute
+  meter or inferred tempo. Its fixed 60 BPM / 480 PPQ grid approximates
+  real elapsed note times rather than quantizing to musical beats.
+  The note review table exposes proposed pitch, timing and detector
+  agreement (not calibrated certainty). Edit MIDI pitch or uncheck
+  notes, audition, then export the reviewed MIDI and separate receipt.
+  The receipt retains original audio identity, all proposals, explicit
+  human edits and output hashes; it is not a proof of original notes.
+
+The record/import bound is 24 MiB; local transcription is limited to
+30 seconds. Original clip remains available even if translation fails.
+Preservation is byte-for-byte, not browser remix or losslessness of
+the original recording format. Save before closing; nothing is
+automatically persisted or broadcast.
+
+Proof: a synthetic 3-note recording (C4, E4, G4) was imported and
+estimated as MIDI 60,64,67. Review changed E4 to F4 and excluded the
+last note; the reviewed MIDI had 60,65, while the two preserved ZIPs
+before and after analysis matched exactly. Browser automated test used
+a fake microphone fed the same local WAV, captured a real browser
+recording, stopped all microphone tracks, saved the exact captured
+bytes and decoded them for MIDI. This confirms the browser pipeline,
+not microphone hardware quality or accuracy on human recordings.

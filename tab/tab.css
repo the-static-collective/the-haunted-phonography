@@ -113,3 +113,14 @@ footer.tools{margin-top:16px}
 #bandmate summary,#song-grove summary{cursor:pointer;font-family:Georgia,serif;font-size:1.35rem;color:var(--lime)}
 #bandmate-status,#grove-status{color:var(--lime)}
 #grove-node,#grove-name{max-width:100%;width:min(100%,380px)}
+
+#clip-door summary{cursor:pointer;font-family:Georgia,serif;font-size:1.35rem;color:var(--lime)}
+#clip-player{width:min(100%,480px)}
+.clip-fork{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:12px 0}
+.clip-fork section{padding:12px;border:1px solid #485146;border-radius:8px}
+.clip-fork button{margin:4px 4px 0 0}
+.clip-proposal{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px;border-bottom:1px solid #485146}
+.clip-proposal input[type=number]{width:65px}
+.clip-proposal label{margin:0;display:inline-flex;align-items:center;gap:4px}
+#clip-proposals{max-height:320px;overflow-y:auto}
+#clip-status{color:var(--lime)}
