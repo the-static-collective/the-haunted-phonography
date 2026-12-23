@@ -84,6 +84,9 @@
       <button id="delete" type="button">Clear</button>
     </div>
     <div id="tab-answer" class="tools answer-tools" aria-label="Answer controls">
+      <button id="ring" class="outline" type="button" title="Select four consecutive notes to run the native RING engine">Haunt · RING</button>
+      <label class="control">Variation <input id="ring-variation" aria-label="RING variation number" type="number" min="1" max="99" value="1"></label>
+      <button id="ring-trace" type="button" hidden>Save RING trace</button>
       <button id="answer" class="outline" type="button" aria-controls="reply-actions" aria-expanded="false">Answer</button>
       <span id="reply-actions" class="tools" hidden>
         <button id="hear-reply" type="button">Hear reply</button>
@@ -92,7 +95,7 @@
       </span>
     </div>
     <p class="hint tab-hint">Select with <kbd>Shift</kbd> + arrows or click, or drag across cells. <kbd>Ctrl/⌘</kbd> + click picks individual cells.</p>
-    <p class="hint tab-hint">On the grid: <kbd>0–24</kbd> fret <b>·</b> <kbd>↑ ↓ ← →</kbd> move <b>·</b> <kbd>Space</kbd> next step <b>·</b> <kbd>Backspace</kbd> erase</p>
+    <p class="hint tab-hint">Haunt: select four consecutive notes (the first four demo columns work). On the grid: <kbd>0–24</kbd> fret <b>·</b> <kbd>↑ ↓ ← →</kbd> move <b>·</b> <kbd>Space</kbd> next step <b>·</b> <kbd>Backspace</kbd> erase</p>
     <p id="drum-hint" class="hint" hidden>Tap a drum name to hear it. Tap cells to place or remove hits. <kbd>Shift</kbd> + click adds a quiet ghost hit. <kbd>1</kbd> ghost · <kbd>2</kbd> normal · <kbd>3</kbd> accent. One cell is a sixteenth note.</p>
     <p id="status" role="status"></p>
   </section>

@@ -4,6 +4,7 @@ import {answerChannel,blankAnswer,normalizeSession,resolveSession,sessionJson,se
   from '../src/tab-session.mjs';
 import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
 import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
+import {draftRing,hearRing,keepRing} from '../src/tab-ring.mjs';
 import {createSound} from './audio.mjs';
 import {copyRiffText,extractRiffFragment,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
 import {DRUM_STEPS,KIT,canFillDrums,editDrums,fillDrums,normalizeDrums,seedDrums} from '../src/tab-drums.mjs';
@@ -30,7 +31,7 @@ const shareBase=document.querySelector('meta[name=riff-share-base]').content||
 let incoming=null,locked=false,baseSong=null;
 let here={string:0,step:0}, prior=[], next=[], cells=[], playing=null, pending=null;
 let anchor=here, selected=[here], clipboard=[], drag=null, ignoreClick=false;
-let reply=null,playOffset=0;
+let reply=null,playOffset=0,ringRevision=0,lastRingReceipt=null;
 const message=s=>{$('status').textContent=s;};
 const report=e=>message(e instanceof Error?e.message:String(e));
 
@@ -46,6 +47,7 @@ const sound=createSound(step=>mark(step===null?null:
   state.track==='drums'?step:Math.floor(step/2)+playOffset),()=>message('Finished.'));
 
 function clearReply() {
+  ringRevision++;
   sound.stop();
   reply=null;
   playOffset=0;
@@ -249,11 +251,13 @@ function paint() {
   grid.inert=locked;
   for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView||locked;
   $('drum-tools').hidden=$('drum-hint').hidden=!drumView||locked;
-  $('answer').disabled=state.track!=='lead';
-  $('track-summary').textContent=reply?'Answer preview · not saved':
+  $('answer').disabled=$('ring').disabled=state.track!=='lead';
+  $('ring-variation').disabled=state.track!=='lead';
+  $('track-summary').textContent=reply?(reply.kind==='ring'?'RING preview · not saved':'Answer preview · not saved'):
     `${state.lead.notes.length} original · ${state.answer?.notes.length??0} answer · ${drums().hits.length} drum hits`;
   $('drum-fill').hidden=locked||!canFillDrums(state.drums,musicBars());
   $('reply-actions').hidden=!reply;
+  $('ring-trace').hidden=!lastRingReceipt;
   $('answer').setAttribute('aria-expanded',String(Boolean(reply)));
   $('score-name').textContent=drumView?'HAUNTED DRUMS':state.name;
   $('tempo').value=state.lead.tempoBpm;
@@ -570,10 +574,12 @@ on('tuning',()=>{
 async function replayReply() {
   if(!reply) return;
   const proposal=reply;
-  const performance=hearAnswer(state.lead,proposal);
+  const performance=proposal.kind==='ring'?hearRing(state.lead,proposal,answerTab()):hearAnswer(state.lead,proposal);
   playOffset=proposal.start;
   await sound.play({...performance,events:performance.events.map(e=>({...e,channel:answerChannel(e.channel)}))},()=>false);
-  if(reply===proposal) message(`Hearing the reply in bars ${proposal.start/8+1}–${proposal.start/8+2}. Not in your tab yet.`);
+  if(reply===proposal) message(proposal.kind==='ring'?
+    `RING moved the phrase ${proposal.receipt.trace.finalState.selectedOffset>0?'+':''}${proposal.receipt.trace.finalState.selectedOffset} semitones, same rhythm. Not kept yet.`:
+    `Hearing the reply in bars ${proposal.start/8+1}–${proposal.start/8+2}. Not in your tab yet.`);
 }
 on('answer',async ()=>{
   finish();
@@ -586,16 +592,40 @@ on('answer',async ()=>{
   cells[first.string][first.step].scrollIntoView({block:'nearest',inline:'nearest'});
   await replayReply();
 });
+on('ring',async ()=>{
+  if(locked||state.track!=='lead')return;
+  finish();
+  const source=state.lead,target=answerTab(),chosen=[...selected],variation=$('ring-variation').valueAsNumber;
+  clearReply();
+  paint();
+  const ticket=ringRevision;
+  try {
+    const proposal=await draftRing(source,chosen,target,variation);
+    if(ticket!==ringRevision||state.track!=='lead'||state.lead!==source||
+       JSON.stringify(answerTab())!==JSON.stringify(target))return;
+    reply=proposal;
+    lastRingReceipt=proposal.receipt;
+    switchTrack('answer');
+    paint();
+    const first=proposal.notes[0];
+    cells[first.string][first.step].scrollIntoView({block:'nearest',inline:'nearest'});
+    await replayReply();
+  } catch(e) { if(ticket===ringRevision)report(e); }
+});
+on('ring-trace',()=>{
+  if(lastRingReceipt)download('phonograph.ring-proposal.json',JSON.stringify(lastRingReceipt,null,2)+'\n','application/json');
+});
 on('hear-reply',replayReply);
 on('keep-reply',()=>{
   if(!reply)return;
-  const nextTab=keepAnswer(state.lead,reply,answerTab());
+  const isRing=reply.kind==='ring';
+  const nextTab=isRing?keepRing(state.lead,reply,answerTab()):keepAnswer(state.lead,reply,answerTab());
   const first=reply.notes[0];
   const oldHits=drums().hits.length;
   commitSession({answer:nextTab,track:'answer'});
   select({string:first.string,step:first.step});
   message(drums().hits.length>oldHits?'Reply kept; Séance beat now covers the whole song. Undo restores both.':
-    'Reply kept on track 2. One Undo takes it back out.');
+    isRing?'RING variation kept on track 2. One Undo takes it back out.':'Reply kept on track 2. One Undo takes it back out.');
 });
 on('discard-reply',()=>{
   clearReply();

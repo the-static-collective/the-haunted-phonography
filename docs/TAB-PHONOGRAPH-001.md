@@ -168,7 +168,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-009.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-010.html /path/to/esbuild
 npm test
 ```
 
@@ -199,3 +199,29 @@ access is blocked, use **Select link**, then your device's Copy command.
 The same application runs at the HTTPS origin used for sharing and in
 the standalone offline HTML. To point an offline build at that origin,
 pass it as an optional third argument to `scripts/pack-tab.mjs`.
+
+## Haunt with native RING
+
+On Original, select exactly four consecutive notes (no simultaneous
+notes or gaps). For a quick try, select the first four columns of the
+guitar demo across all six strings, then click **Haunt · RING**.
+Hear the transposed phrase in ghost ink on Answer, and Keep or Discard
+as with the other reply. The Variation number is a deterministic seed;
+different numbers can produce the same displacement. The first pass
+uses RING's no-history displacement route. Memory-driven rhythm and
+dynamic changes are not yet attached to the tab grid.
+
+Node and browser use the same RING and mutation instruction programs.
+The only difference is the standard SHA-256 provider; the old exact
+fixture trace hashes (with and without memory) remain unchanged.
+The original tab is authored material, not audio-derived evidence.
+The proposed notes keep the pitch intervals and durations of the
+selected phrase. If no permitted displacement fits the current tuning
+or the reply cannot fit, nothing is inserted.
+
+**Save RING trace** downloads the latest proposal's score, selected
+material, seed, native trace and suggested fingering. Kept notes carry
+the trace reference in the tab and web links; the full trace is a
+separate file, not bundled in a riff link. A proposal trace is not an
+acceptance receipt. Save it separately if you want to replay the
+decision later. Existing riff links still work in this version.

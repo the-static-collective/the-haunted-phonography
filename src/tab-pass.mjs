@@ -15,16 +15,17 @@ export const songId=session=>hashTabBytes(encoder.encode(sessionJson(session)));
 const title=text=>typeof text==='string'?text.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,72)||'Untitled riff':'Untitled riff';
 const validParent=id=>id===null||typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);
 const pitchPart=tab=>[tab.bars,tab.notes.map(n=>
-  [n.step,n.string,n.fret,n.length,...(n.origin==='accepted-answer'?[1]:[])])];
+  [n.step,n.string,n.fret,n.length,...(n.origin==='accepted-ring'?[2,n.ringRef]:n.origin==='accepted-answer'?[1]:[])])];
 const tuple=(x,n)=>Array.isArray(x)&&x.length===n;
 
 function readPitch(value,base) {
   if(!tuple(value,2)||!Array.isArray(value[1])||value[1].length>MAX_BARS*STEPS_PER_BAR*base.tuning.length)
     throw malformed();
   return {...base,bars:value[0],notes:value[1].map(row=>{
-    if(!tuple(row,4)&&(!tuple(row,5)||row[4]!==1))throw malformed();
-    const [step,string,fret,length,accepted]=row;
-    return {step,string,fret,length,...(accepted?{origin:'accepted-answer'}:{})};
+    if(!tuple(row,4)&&!(tuple(row,5)&&row[4]===1)&&!(tuple(row,6)&&row[4]===2))throw malformed();
+    const [step,string,fret,length,accepted,ringRef]=row;
+    return {step,string,fret,length,...(accepted===2?{origin:'accepted-ring',ringRef}:
+      accepted===1?{origin:'accepted-answer'}:{})};
   })};
 }
 function readKit(value) {

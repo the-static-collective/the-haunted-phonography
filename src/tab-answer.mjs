@@ -29,6 +29,20 @@ function authoredEnds(tab) {
   return resolveTab({...tab,bars:MAX_BARS}).events.map(e=>(e.tick+e.durationTicks)/240);
 }
 
+// Share the exact same placement/refusal rules with the native RING adapter.
+export function reserveAnswerBars(target,to) {
+  const ends=authoredEnds(target);
+  let start=(Math.floor(to/STEPS_PER_BAR)+1)*STEPS_PER_BAR;
+  while(start+replySteps<=MAX_BARS*STEPS_PER_BAR) {
+    const blocked=target.notes.some((n,i)=>n.step<start+replySteps&&ends[i]>start);
+    if(!blocked)break;
+    start+=STEPS_PER_BAR;
+  }
+  if(start+replySteps>MAX_BARS*STEPS_PER_BAR)
+    throw new RangeError('No room for two empty reply bars after this selection.');
+  return start;
+}
+
 export function draftAnswer(value,cells,destination=value) {
   const tab=normalizeTab(value), target=normalizeTab(destination);
   if(tab.tempoBpm!==target.tempoBpm || tab.tuning.length!==target.tuning.length ||
@@ -63,16 +77,7 @@ export function draftAnswer(value,cells,destination=value) {
     vary(tab,approach,notes,mode(startPitch)===mode(landing)?mode(landing+10):mode(startPitch),landing-2);
   }
 
-  // Reserve two whole empty bars, including protection from an earlier ring-out.
-  const ends=authoredEnds(target);
-  let start=(Math.floor(to/STEPS_PER_BAR)+1)*STEPS_PER_BAR;
-  while(start+replySteps<=MAX_BARS*STEPS_PER_BAR) {
-    const blocked=target.notes.some((n,i)=>n.step<start+replySteps&&ends[i]>start);
-    if(!blocked)break;
-    start+=STEPS_PER_BAR;
-  }
-  if(start+replySteps>MAX_BARS*STEPS_PER_BAR)
-    throw new RangeError('No room for two empty reply bars after this selection.');
+  const start=reserveAnswerBars(target,to);
   const draft=Object.freeze({
     start,bars:Math.max(target.bars,(start+replySteps)/STEPS_PER_BAR),
     notes:Object.freeze(notes.map(n=>Object.freeze({...n,step:start+n.step})))
