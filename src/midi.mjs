@@ -42,7 +42,7 @@ function concat(parts) {
 
 const ascii = (text) => Uint8Array.from(text, (char) => char.charCodeAt(0));
 
-export function encodeMidiBytes(performance) {
+function validatePerformance(performance) {
   if (performance?.schema !== 'haunted-phonograph/resolved-performance/v1') {
     fail('INVALID_PERFORMANCE', 'MIDI exporter requires ResolvedPerformance v1');
   }
@@ -54,11 +54,19 @@ export function encodeMidiBytes(performance) {
     fail('INVALID_PERFORMANCE', 'tempo cannot be represented as MIDI tempo meta event');
   }
 
-  const timeline = [{
+  return mpqn;
+}
+
+function trackBytes(performance, mpqn, name) {
+  const timeline = mpqn===null?[]:[{
     tick: 0,
     priority: 0,
     bytes: Uint8Array.of(0xff, 0x51, 0x03, (mpqn >> 16) & 0xff, (mpqn >> 8) & 0xff, mpqn & 0xff),
   }];
+  if (name) {
+    const label = ascii(name);
+    timeline.unshift({tick:0,priority:0,bytes:concat([Uint8Array.of(0xff,0x03),encodeVlq(label.length),label])});
+  }
   for (const event of performance.events) {
     const { tick, durationTicks, note, velocity, channel } = event;
     if (![tick, durationTicks, note, velocity, channel].every(Number.isInteger)
@@ -83,19 +91,31 @@ export function encodeMidiBytes(performance) {
   }
   trackParts.push(encodeVlq(endTick - previousTick), Uint8Array.of(0xff, 0x2f, 0x00));
   const track = concat(trackParts);
-  const header = concat([
+  return concat([ascii('MTrk'), u32(track.length), track]);
+}
+
+function midiHeader(ppq, format, count) {
+  return concat([
     ascii('MThd'),
     u32(6),
-    u16(0),
-    u16(1),
-    u16(performance.ppq),
+    u16(format),
+    u16(count),
+    u16(ppq),
   ]);
-  return concat([
-    header,
-    ascii('MTrk'),
-    u32(track.length),
-    track,
-  ]);
+}
+
+export function encodeMidiBytes(performance) {
+  const mpqn = validatePerformance(performance);
+  return concat([midiHeader(performance.ppq,0,1),trackBytes(performance,mpqn)]);
+}
+
+// Synchronous musical tracks share a clock; only track 1 writes tempo.
+export function encodeMidiDuet(lead, answer) {
+  const mpqn = validatePerformance(lead);
+  validatePerformance(answer);
+  if (lead.ppq!==answer.ppq || lead.tempoBpm!==answer.tempoBpm)
+    fail('INVALID_PERFORMANCE', 'MIDI tracks must share the same clock');
+  return concat([midiHeader(lead.ppq,1,2),trackBytes(lead,mpqn,'Original'),trackBytes(answer,null,'Answer')]);
 }
 
 // Preserve the original Node API (including its Buffer return type).

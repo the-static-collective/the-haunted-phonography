@@ -13,11 +13,11 @@ export function createSound(mark, ended) {
     await context.resume();
     return context;
   }
-  function pluck(note,velocity,at,duration) {
+  function pluck(note,velocity,at,duration,answer=false) {
     const oscillator=context.createOscillator(), gain=context.createGain();
-    oscillator.type='triangle';
+    oscillator.type=answer?'sine':'triangle';
     oscillator.frequency.value=440 * 2**((note-69)/12);
-    const volume=.17*velocity/127;
+    const volume=(answer ? .13 : .17)*velocity/127;
     const end=at+duration;
     gain.gain.setValueAtTime(.0001,at);
     gain.gain.exponentialRampToValueAtTime(volume,at+Math.min(.01,duration/4));
@@ -41,10 +41,10 @@ export function createSound(mark, ended) {
     voices.clear();
     mark(null);
   }
-  async function audition(note) {
+  async function audition(note,answer=false) {
     const current=revision;
     const ctx=await awake();
-    if (current===revision && !runner) pluck(note,68,ctx.currentTime+.005,.24);
+    if (current===revision && !runner) pluck(note,68,ctx.currentTime+.005,.24,answer);
   }
   async function play(performance,shouldLoop) {
     stop();
@@ -72,7 +72,7 @@ export function createSound(mark, ended) {
         const e=events[r.index], when=start+e.tick*seconds;
         if (when>ctx.currentTime+.12) break;
         if (when>=ctx.currentTime-.03)
-          pluck(e.note,e.velocity,Math.max(when,ctx.currentTime),e.durationTicks*seconds);
+          pluck(e.note,e.velocity,Math.max(when,ctx.currentTime),e.durationTicks*seconds,e.channel>=6);
         r.index++;
       }
     };

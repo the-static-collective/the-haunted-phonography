@@ -156,7 +156,7 @@ export function retab(value, tuning) {
   return normalizeTab({...target,notes:out});
 }
 
-async function hash(bytes) {
+export async function hashTabBytes(bytes) {
   const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);
   return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
 }
@@ -168,7 +168,7 @@ export async function makeTabExport(value) {
   const utf8=new TextEncoder();
   const midi=encodeMidiBytes(performance);
   const [tabSha256,performanceSha256,midiSha256]=await Promise.all([
-    hash(utf8.encode(tabJson)),hash(utf8.encode(JSON.stringify(performance))),hash(midi)
+    hashTabBytes(utf8.encode(tabJson)),hashTabBytes(utf8.encode(JSON.stringify(performance))),hashTabBytes(midi)
   ]);
   return {
     tabJson,midi,receipt:{schema:'haunted-phonograph/tab-receipt/v1',tabSha256,performanceSha256,

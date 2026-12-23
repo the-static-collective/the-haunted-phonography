@@ -20,6 +20,7 @@
   <section class="deck" aria-label="Tab editor">
     <div class="tools transport">
       <button id="play" class="primary" type="button">Play</button>
+      <label class="loop"><input id="solo" type="checkbox"> Only this track</label>
       <button id="stop" type="button">Stop</button>
       <label class="loop"><input id="loop" type="checkbox"> Loop</label>
       <label class="control">Tempo <input id="tempo" type="number" min="35" max="300" aria-label="Tempo in BPM"> BPM</label>
@@ -32,6 +33,11 @@
         <option value="custom" disabled>From file</option>
       </select></label>
       <label class="loop" title="Rewrite the tab to keep the same sounding notes. Turn off to keep the fret numbers instead."><input id="keep-pitches" type="checkbox" checked> Keep pitches</label>
+    </div>
+    <div class="tools track-tools" role="group" aria-label="Tracks">
+      <button id="track-lead" type="button" aria-pressed="true">1 · Original</button>
+      <button id="track-answer" type="button" aria-pressed="false">2 · Answer</button>
+      <span id="track-summary"></span>
     </div>
     <div class="strip"><span id="score-name">DEMO RIFF</span><span id="location">STRING 1 · BAR 1</span></div>
     <div class="scroll" aria-label="Scrollable guitar tab">
@@ -68,8 +74,8 @@
     <p id="status" role="status"></p>
   </section>
   <footer class="tools">
-    <button id="blank" type="button">New tab</button>
-    <button id="demo" type="button">Load demo</button>
+    <button id="blank" type="button" title="Start over on both tracks">New tab</button>
+    <button id="demo" type="button" title="Replace both tracks with the demo">Load demo</button>
     <label class="file button">Open tab <input id="file" aria-label="Open tab file" type="file" accept=".json,application/json"></label>
     <button id="save" type="button">Save tab</button>
     <button id="midi" class="outline" type="button">Export MIDI</button>

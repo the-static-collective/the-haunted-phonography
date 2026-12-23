@@ -60,3 +60,7 @@ footer.tools{margin-top:16px}
 .reply-beat{color:#c6b6e5;background:#332c3c}
 .cell[data-ghost]:not([data-playhead]){opacity:1;color:#cbb9e6;background:#352c40;border-bottom:1px dashed #aa8ac8;font-style:italic}
 .cell[data-ghost][data-playhead]{opacity:1}
+
+.track-tools{padding:0 14px 10px}
+.track-tools button[aria-pressed=true]{background:#384834;color:#f1f4dc;border-color:#a5b87c}
+.track-tools span{font:11px var(--mono);color:var(--soft)}

@@ -26,9 +26,10 @@ notes in the same column on different strings play together.
 - You can change tempo, switch tunings, add bars up to 16, undo/redo
   changes, and play or loop the result.
 - **Save tab** keeps the editable version. **Open tab** reads that file
-  back. Work is in memory until you save. **Export MIDI** uses the existing
-  SMF Type 0 engine. **Save receipt** records the tab, performance and
-  MIDI hashes for this version.
+  back. Work is in memory until you save. **Export MIDI** produces SMF
+  Type 0 for an original-only tab, or Type 1 with two named tracks once
+  you've edited or kept notes on Answer. **Save receipt** records the
+  tab, performance and MIDI hashes.
 
 ## Let a riff answer back
 
@@ -36,17 +37,27 @@ Select a lick of up to two bars, with at least two note starts, and press
 **Answer**. For a quick try, load the guitar demo and select its first bar
 across all six strings. On ukulele, select the four strings instead.
 
-A two-bar reply appears in faint ink in the first two empty bars after
-the selection; the editor can stage extra bars up to the usual 16-bar
-limit. It echoes your timing and changes the top note at the ending.
-It's a small deterministic variation, not a claim to know the key or a
-real player's intent. A new reply never replaces anything in your tab.
+**Original** and **Answer** are two editable tracks in the same song.
+They share tempo and tuning, but each has its own notes and length.
+You can write directly into Answer without generating a reply.
+Use **Play** to hear both together (Answer has a softer sound); check
+**Only this track** to hear just the grid you're looking at.
 
-**Hear reply** plays just the proposed bars. Regular **Play**, **Save tab**,
-the receipt and **Export MIDI** ignore the ghost. **Keep** adds it as one
-undoable edit and tags its notes as an accepted answer. **Discard** leaves
-the written score untouched. Editing the score or changing instruments
-clears a pending answer. Nothing leaves the page.
+With **Answer**, a two-bar reply appears in faint ink on track 2, as
+close after the selected phrase as it can fit without touching an
+existing answer. It can play over notes on Original. It echoes your
+timing and changes the top note at the ending. It's a deterministic
+variation, not a claim to know the key or a real player's intent.
+
+The preview plays on its own. Regular **Play**, **Save tab**, the receipt
+and **Export MIDI** still ignore it. **Keep** adds it to Answer as one
+undoable edit. **Discard** leaves both tracks untouched. Editing the
+score or changing instruments clears a pending reply.
+
+A two-track save reopens both parts in this version. Older tab files
+open on Original; any previously kept notes stay where you wrote them.
+The MIDI export names the tracks Original and Answer and gives them
+separate channels, so a unison on one track can't cut off the other.
 
 ## Ukulele
 
@@ -122,9 +133,9 @@ pipeline is unchanged.
 
 When going the other direction, a MIDI pitch may have multiple possible
 fingerings. The core can list them, but it doesn't pick one or offer a
-MIDI-import screen. TabIt/TBT import, freeform ghost editing, articulations and multiple
-guitar tracks are outside this release. No
-legacy installer is needed.
+MIDI-import screen. TabIt/TBT import, freeform ghost editing before
+keeping, articulations and separate instruments in the same song are
+outside this release. No legacy installer is needed.
 
 ## Build the offline copy
 
@@ -132,7 +143,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-001.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-006.html /path/to/esbuild
 npm test
 ```
 

@@ -26,11 +26,14 @@ function vary(tab,n,notes,preferred,near) {
   if(choices.length)n.fret=choices[0];
 }
 function authoredEnds(tab) {
-  return resolveTab(tab).events.map(e=>(e.tick+e.durationTicks)/240);
+  return resolveTab({...tab,bars:MAX_BARS}).events.map(e=>(e.tick+e.durationTicks)/240);
 }
 
-export function draftAnswer(value,cells) {
-  const tab=normalizeTab(value);
+export function draftAnswer(value,cells,destination=value) {
+  const tab=normalizeTab(value), target=normalizeTab(destination);
+  if(tab.tempoBpm!==target.tempoBpm || tab.tuning.length!==target.tuning.length ||
+     !tab.tuning.every((pitch,i)=>pitch===target.tuning[i]))
+    throw new RangeError('The Answer track needs the original tuning and tempo.');
   if(!Array.isArray(cells)||!cells.length) throw new RangeError('Select a lick to answer.');
   if(cells.some(({string,step})=>!Number.isInteger(string)||string<0||string>=tab.tuning.length||
     !Number.isInteger(step)||step<0||step>=tab.bars*STEPS_PER_BAR)) {
@@ -61,27 +64,27 @@ export function draftAnswer(value,cells) {
   }
 
   // Reserve two whole empty bars, including protection from an earlier ring-out.
-  const ends=authoredEnds(tab);
+  const ends=authoredEnds(target);
   let start=(Math.floor(to/STEPS_PER_BAR)+1)*STEPS_PER_BAR;
   while(start+replySteps<=MAX_BARS*STEPS_PER_BAR) {
-    const blocked=tab.notes.some((n,i)=>n.step<start+replySteps&&ends[i]>start);
+    const blocked=target.notes.some((n,i)=>n.step<start+replySteps&&ends[i]>start);
     if(!blocked)break;
     start+=STEPS_PER_BAR;
   }
   if(start+replySteps>MAX_BARS*STEPS_PER_BAR)
     throw new RangeError('No room for two empty reply bars after this selection.');
   const draft=Object.freeze({
-    start,bars:Math.max(tab.bars,(start+replySteps)/STEPS_PER_BAR),
+    start,bars:Math.max(target.bars,(start+replySteps)/STEPS_PER_BAR),
     notes:Object.freeze(notes.map(n=>Object.freeze({...n,step:start+n.step})))
   });
-  issued.set(draft,JSON.stringify(tab));
+  issued.set(draft,{source:JSON.stringify(tab),target:JSON.stringify(target)});
   return draft;
 }
 
 function confirmBase(value,draft) {
   const tab=normalizeTab(value),bound=issued.get(draft);
   if(!bound)throw new TypeError('No live Answer proposal.');
-  if(JSON.stringify(tab)!==bound)throw new RangeError('The tab changed. Ask for a new reply.');
+  if(JSON.stringify(tab)!==bound.source)throw new RangeError('The tab changed. Ask for a new reply.');
   return tab;
 }
 
@@ -93,8 +96,11 @@ export function hearAnswer(value,draft) {
     provenance:{...e.provenance,kind:'proposed-answer'}}))};
 }
 
-export function keepAnswer(value,draft) {
-  const tab=confirmBase(value,draft);
-  return normalizeTab({...tab,bars:draft.bars,notes:[...tab.notes,
+export function keepAnswer(value,draft,destination=value) {
+  confirmBase(value,draft);
+  const target=normalizeTab(destination);
+  if(JSON.stringify(target)!==issued.get(draft).target)
+    throw new RangeError('The Answer track changed. Ask for a new reply.');
+  return normalizeTab({...target,bars:draft.bars,notes:[...target.notes,
     ...draft.notes.map(n=>({...n,origin:'accepted-answer'}))]});
 }
