@@ -19,22 +19,30 @@ function encodeVlq(value) {
     if (buffer & 0x80) buffer >>= 8;
     else break;
   }
-  return Buffer.from(bytes);
+  return Uint8Array.from(bytes);
 }
 
 function u16(value) {
-  const buffer = Buffer.alloc(2);
-  buffer.writeUInt16BE(value);
-  return buffer;
+  return Uint8Array.of(value >>> 8, value);
 }
 
 function u32(value) {
-  const buffer = Buffer.alloc(4);
-  buffer.writeUInt32BE(value);
-  return buffer;
+  return Uint8Array.of(value >>> 24, value >>> 16, value >>> 8, value);
 }
 
-export function encodeMidi(performance) {
+function concat(parts) {
+  const result = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
+
+const ascii = (text) => Uint8Array.from(text, (char) => char.charCodeAt(0));
+
+export function encodeMidiBytes(performance) {
   if (performance?.schema !== 'haunted-phonograph/resolved-performance/v1') {
     fail('INVALID_PERFORMANCE', 'MIDI exporter requires ResolvedPerformance v1');
   }
@@ -49,7 +57,7 @@ export function encodeMidi(performance) {
   const timeline = [{
     tick: 0,
     priority: 0,
-    bytes: Buffer.from([0xff, 0x51, 0x03, (mpqn >> 16) & 0xff, (mpqn >> 8) & 0xff, mpqn & 0xff]),
+    bytes: Uint8Array.of(0xff, 0x51, 0x03, (mpqn >> 16) & 0xff, (mpqn >> 8) & 0xff, mpqn & 0xff),
   }];
   for (const event of performance.events) {
     const { tick, durationTicks, note, velocity, channel } = event;
@@ -58,8 +66,8 @@ export function encodeMidi(performance) {
       || velocity < 1 || velocity > 127 || channel < 0 || channel > 15) {
       fail('INVALID_PERFORMANCE_EVENT', 'resolved note event is not MIDI-projectable');
     }
-    timeline.push({ tick, priority: 2, bytes: Buffer.from([0x90 | channel, note, velocity]) });
-    timeline.push({ tick: tick + durationTicks, priority: 1, bytes: Buffer.from([0x80 | channel, note, 0]) });
+    timeline.push({ tick, priority: 2, bytes: Uint8Array.of(0x90 | channel, note, velocity) });
+    timeline.push({ tick: tick + durationTicks, priority: 1, bytes: Uint8Array.of(0x80 | channel, note, 0) });
   }
   timeline.sort((a, b) => a.tick - b.tick || a.priority - b.priority);
 
@@ -69,19 +77,28 @@ export function encodeMidi(performance) {
     trackParts.push(encodeVlq(event.tick - previousTick), event.bytes);
     previousTick = event.tick;
   }
-  trackParts.push(Buffer.from([0x00, 0xff, 0x2f, 0x00]));
-  const track = Buffer.concat(trackParts);
-  const header = Buffer.concat([
-    Buffer.from('MThd', 'ascii'),
+  const endTick = performance.endTick ?? previousTick;
+  if (!Number.isInteger(endTick) || endTick < previousTick) {
+    fail('INVALID_PERFORMANCE', 'endTick cannot precede the final MIDI event');
+  }
+  trackParts.push(encodeVlq(endTick - previousTick), Uint8Array.of(0xff, 0x2f, 0x00));
+  const track = concat(trackParts);
+  const header = concat([
+    ascii('MThd'),
     u32(6),
     u16(0),
     u16(1),
     u16(performance.ppq),
   ]);
-  return Buffer.concat([
+  return concat([
     header,
-    Buffer.from('MTrk', 'ascii'),
+    ascii('MTrk'),
     u32(track.length),
     track,
   ]);
+}
+
+// Preserve the original Node API (including its Buffer return type).
+export function encodeMidi(performance) {
+  return Buffer.from(encodeMidiBytes(performance));
 }

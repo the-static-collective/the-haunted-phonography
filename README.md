@@ -235,3 +235,9 @@ node scripts/run-stem-orchard.mjs private-request.json . out/first-candidate
 ```
 
 Modal + private Cloudflare R2 can run the exact renderer without changing live radio or public GitHub Pages. A manual GitHub Actions workflow also supports phone-only cloud initiation after separate Modal and R2 credentials exist. **Do not put private stems in the public media bucket.** Full manifest, constraints, cloud steps and HUMKIN editorial review boundary: [STEM ORCHARD 001](docs/STEM-ORCHARD-001.md).
+
+## Tab Phonograph 001
+
+[Open the Tab Phonograph guide](docs/TAB-PHONOGRAPH-001.md) for a keyboard-first,
+offline guitar tab editor. Write on six strings, hear a local preview, and
+export MIDI through the existing engine.

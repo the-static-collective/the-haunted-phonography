@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tab Phonograph • Haunted Phonography</title>
+<link rel="stylesheet" href="./tab.css">
+</head>
+<body>
+<main>
+  <header class="mast">
+    <span>HAUNTED PHONOGRAPHY <b> / </b> INSTRUMENT 001</span>
+    <span class="lamp">OFFLINE</span>
+  </header>
+  <section class="intro">
+    <div><p class="eyebrow">SIX STRINGS. NO SETUP.</p><h1>Tab Phonograph</h1>
+    <p>Pick a string. Type a fret. Hear it.</p></div>
+    <div class="disc" aria-hidden="true"><i></i></div>
+  </section>
+  <section class="deck" aria-label="Tab editor">
+    <div class="tools transport">
+      <button id="play" class="primary" type="button">Play</button>
+      <button id="stop" type="button">Stop</button>
+      <label class="loop"><input id="loop" type="checkbox"> Loop</label>
+      <label class="control">Tempo <input id="tempo" type="number" min="35" max="300" aria-label="Tempo in BPM"> BPM</label>
+      <label class="control">Tuning <select id="tuning">
+        <option value="standard">Standard</option><option value="dropD">Drop D</option><option value="dadgad">DADGAD</option>
+        <option value="custom" disabled>From file</option>
+      </select></label>
+    </div>
+    <div class="strip"><span id="score-name">DEMO RIFF</span><span id="location">STRING 1 · BAR 1</span></div>
+    <div class="scroll" aria-label="Scrollable guitar tab">
+      <div id="grid" role="grid" aria-label="Guitar tablature"></div>
+    </div>
+    <div class="tools edit">
+      <label class="control">Length <select id="length">
+        <option value="1">⅛ note</option><option value="2">¼ note</option>
+        <option value="4">½ note</option><option value="8">Whole note</option>
+      </select></label>
+      <form id="entry"><label class="control">Fret <input id="fret" type="number" inputmode="numeric" min="0" max="24" required placeholder="0–24"></label><button type="submit">Set</button></form>
+      <button id="delete" type="button">Erase fret</button>
+      <button id="undo" type="button">Undo</button>
+      <button id="redo" type="button">Redo</button>
+      <button id="bar" type="button">+ Bar</button>
+    </div>
+    <p class="hint">On the grid: <kbd>0–24</kbd> fret <b>·</b> <kbd>↑ ↓ ← →</kbd> move <b>·</b> <kbd>Space</kbd> next step <b>·</b> <kbd>Backspace</kbd> erase</p>
+    <p id="status" role="status"></p>
+  </section>
+  <footer class="tools">
+    <button id="blank" type="button">New tab</button>
+    <button id="demo" type="button">Load demo</button>
+    <label class="file button">Open tab <input id="file" aria-label="Open tab file" type="file" accept=".json,application/json"></label>
+    <button id="save" type="button">Save tab</button>
+    <button id="midi" class="outline" type="button">Export MIDI</button>
+    <button id="receipt" type="button">Save receipt</button>
+  </footer>
+  <p class="endnote">Files stay on this device. Save your tab to keep editing it later. MIDI keeps the notes, not the fret positions.</p>
+</main>
+<script type="module" src="./editor.mjs"></script>
+</body>
+</html>
