@@ -1,6 +1,7 @@
 import {blankTab, demoTab, editTab, makeTabExport, MAX_BARS, normalizeTab, pitchAt,
   resolveTab, retab, TUNING_PRESETS, STEPS_PER_BAR} from '../src/tab.mjs';
 import {encodeMidiBytes} from '../src/midi.mjs';
+import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
 import {createSound} from './audio.mjs';
 
 const $=id=>document.getElementById(id);
@@ -10,6 +11,7 @@ const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pitchName=n=>names[n%12]+(Math.floor(n/12)-1);
 const state={tab:demoTab(),name:'Demo riff'};
 let here={string:0,step:0}, prior=[], next=[], cells=[], playing=null, pending=null;
+let anchor=here, selected=[here], clipboard=[], drag=null, ignoreClick=false;
 const message=s=>{$('status').textContent=s;};
 const report=e=>message(e instanceof Error?e.message:String(e));
 
@@ -25,7 +27,7 @@ const sound=createSound(mark,()=>message('Finished.'));
 
 function snapshot() {return {tab:state.tab,name:state.name};}
 function commit(tab,name=state.name) {
-  if (JSON.stringify(state.tab)===JSON.stringify(tab) && state.name===name) return false;
+  if (JSON.stringify(state.tab)===JSON.stringify(tab) && state.name===name) {showSelection();return false;}
   prior=[...prior.slice(-95),snapshot()];
   next=[];
   sound.stop();
@@ -77,23 +79,83 @@ function digit(key) {
     pending={digit:key,id:setTimeout(finish,420)};
   } else setFret(Number(key));
 }
-function select(string,step,focus=true) {
-  finish();
-  const old=cells[here.string]?.[here.step];
-  old?.setAttribute('aria-selected','false');
-  if (old) old.tabIndex=-1;
-  here={string,step};
-  const selected=cells[string][step];
-  selected.tabIndex=0;
-  selected.setAttribute('aria-selected','true');
-  if (focus) {
-    selected.focus({preventScroll:true});
-    selected.scrollIntoView({block:'nearest',inline:'nearest'});
+function showSelection(focus=false,scroll=focus) {
+  const keys=new Set(selected.map(cellKey));
+  for (const [string,row] of cells.entries()) {
+    for(const [step,cell] of row.entries()) {
+      const active=string===here.string&&step===here.step;
+      cell.tabIndex=active?0:-1;
+      cell.setAttribute('aria-selected',String(keys.has(cellKey({string,step}))));
+      cell.toggleAttribute('data-caret',active);
+    }
   }
+  const cell=cells[here.string][here.step];
+  if(focus) cell.focus({preventScroll:true});
+  if(scroll) cell.scrollIntoView({block:'nearest',inline:'nearest'});
   const note=noteHere();
   if(note) $('length').value=String(note.length);
-  $('location').textContent=`STRING ${string+1} · BAR ${Math.floor(step/8)+1} · ${step%8+1}/8`;
+  $('location').textContent=selected.length>1
+    ? `${selected.length} CELLS · PASTE AT STRING ${here.string+1}, ${Math.floor(here.step/8)+1}.${here.step%8+1}`
+    : `STRING ${here.string+1} · BAR ${Math.floor(here.step/8)+1} · ${here.step%8+1}/8`;
+  const count=state.tab.notes.filter(n=>keys.has(cellKey(n))).length;
+  $('copy').disabled=!count;
+  $('delete').disabled=!count;
+  $('paste').disabled=!clipboard.length;
 }
+
+function select(point,{extend=false,toggle=false,dragging=false}={}) {
+  finish();
+  here=point;
+  if (extend) selected=boxCells(anchor,here);
+  else if (toggle) {
+    const key=cellKey(here);
+    const existing=selected.some(c=>cellKey(c)===key);
+    selected=existing?selected.filter(c=>cellKey(c)!==key):[...selected,here];
+    if(!selected.length) selected=[here];
+    anchor=here;
+  } else {anchor=here;selected=[here];}
+  showSelection(!dragging);
+}
+
+function copySelection() {
+  finish();
+  const notes=copyCells(state.tab,selected);
+  if(!notes.length) {message('No fret notes selected to copy.');return;}
+  clipboard=notes;
+  showSelection(true);
+  message(`Copied ${notes.length} ${notes.length===1?'note':'notes'}. Pick the top-left destination and paste.`);
+}
+
+function clearSelection() {
+  finish();
+  const cleared=clearCells(state.tab,selected);
+  const count=state.tab.notes.length-cleared.notes.length;
+  if(commit(cleared)) {
+    showSelection(true);
+    message(`Cleared ${count} ${count===1?'note':'notes'}. Undo brings them back.`);
+  }
+}
+
+function pasteSelection() {
+  finish();
+  if(!clipboard.length) {message('Copy a selection first.');return;}
+  const moved=pasteCells(state.tab,clipboard,here);
+  const destination=clipboard.map(n=>({string:here.string+n.string,step:here.step+n.step}));
+  const replaced=state.tab.notes.length+clipboard.length-moved.notes.length;
+  commit(moved);
+  selected=destination;
+  anchor=here;
+  showSelection(true);
+  message(`Pasted ${clipboard.length} ${clipboard.length===1?'note':'notes'}${replaced?` · replaced ${replaced}`:''}.`);
+}
+
+function resetSelection() {
+  here={string:0,step:0};
+  anchor=here;
+  selected=[here];
+  $('extend').checked=false;
+}
+
 function showTuning() {
   $('tuning').value=Object.keys(tunings).find(k=>tunings[k].every((n,i)=>n===state.tab.tuning[i]))??'custom';
 }
@@ -141,7 +203,11 @@ function paint() {
     });
   });
   grid.replaceChildren(frag);
-  select(here.string,Math.min(here.step,steps-1),focused);
+  here={...here,step:Math.min(here.step,steps-1)};
+  anchor={...anchor,step:Math.min(anchor.step,steps-1)};
+  selected=selected.filter(c=>c.step<steps);
+  if(!selected.length) selected=[here];
+  showSelection(focused,false);
   $('score-name').textContent=state.name;
   $('tempo').value=tab.tempoBpm;
   showTuning();
@@ -149,13 +215,63 @@ function paint() {
   $('bar').disabled=tab.bars>=MAX_BARS;
 }
 
+function pointFor(target) {
+  const el=target?.closest('button[data-step]');
+  return el&&grid.contains(el)?{string:Number(el.dataset.string),step:Number(el.dataset.step)}:null;
+}
+
+grid.addEventListener('pointerdown',e=>{
+  ignoreClick=false;
+  drag=null;
+  if(e.pointerType!=='mouse'||e.button!==0||e.shiftKey||e.ctrlKey||e.metaKey) return;
+  const start=pointFor(e.target);
+  if(start) drag={id:e.pointerId,start,started:false};
+});
+grid.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId||!(e.buttons&1)) return;
+  const end=pointFor(document.elementFromPoint(e.clientX,e.clientY));
+  if(!end) return;
+  if(!drag.started && cellKey(end)!==cellKey(drag.start)) {
+    finish();
+    anchor=drag.start;
+    drag.started=true;
+    grid.setPointerCapture(e.pointerId);
+  }
+  if(drag.started) {
+    ignoreClick=true;
+    select(end,{extend:true,dragging:true});
+  }
+});
+function endDrag(e) {
+  if(drag?.id!==e.pointerId) return;
+  if(drag.started) showSelection(true,false);
+  drag=null;
+}
+document.addEventListener('pointerup',endDrag);
+document.addEventListener('pointercancel',endDrag);
 grid.addEventListener('click',e=>{
-  const cell=e.target.closest('button[data-step]');
-  if (cell) select(Number(cell.dataset.string),Number(cell.dataset.step));
+  if(ignoreClick && e.detail!==0) {ignoreClick=false;return;}
+  const point=pointFor(e.target);
+  if(point) select(point,{extend:e.shiftKey||$('extend').checked,toggle:e.ctrlKey||e.metaKey});
 });
 grid.addEventListener('keydown',e=>{
-  if ((e.ctrlKey||e.metaKey||e.altKey)) return;
   const {key}=e, step=here.step,string=here.string,max=state.tab.bars*8-1;
+  if(e.altKey) return;
+  if(e.ctrlKey||e.metaKey) {
+    const action=key.toLowerCase();
+    if(!['a','c','v'].includes(action)) return;
+    e.preventDefault();
+    try {
+      if(action==='c') copySelection();
+      if(action==='v') pasteSelection();
+      if(action==='a') {
+        finish();anchor={string:0,step:0};
+        selected=boxCells(anchor,{string:5,step:max});
+        showSelection(true,false);
+      }
+    } catch(err) {report(err);}
+    return;
+  }
   if (/^[0-9]$/.test(key)) { e.preventDefault(); if(!e.repeat) digit(key); return; }
   const moves={ArrowLeft:[string,step-1],ArrowRight:[string,step+1],
     ArrowUp:[string-1,step],ArrowDown:[string+1,step],' ':[string,step+1],
@@ -163,14 +279,15 @@ grid.addEventListener('keydown',e=>{
   if (Object.hasOwn(moves,key)) {
     e.preventDefault();
     const [s,p]=moves[key];
-    select(Math.max(0,Math.min(5,s)),Math.max(0,Math.min(max,p)));
+    select({string:Math.max(0,Math.min(5,s)),step:Math.max(0,Math.min(max,p))},{extend:e.shiftKey});
   } else if (key==='Backspace'||key==='Delete') {
-    e.preventDefault();finish();setFret(null);
+    e.preventDefault();clearSelection();
   } else if (key==='Enter') {
     e.preventDefault();finish();
     const n=noteHere();if(n) sound.audition(pitchAt(state.tab,n.string,n.fret)).catch(report);
-  } else if (key==='Escape' && pending) {
-    clearTimeout(pending.id);pending=null;message('Fret entry canceled.');
+  } else if (key==='Escape') {
+    if(pending) { clearTimeout(pending.id);pending=null;message('Fret entry canceled.'); }
+    else { $('extend').checked=false;select(here);message('Selection collapsed.'); }
   }
 });
 document.addEventListener('keydown',e=>{
@@ -184,11 +301,14 @@ function on(id,handler,type='click') {
   $(id).addEventListener(type,async e=>{try{await handler(e);}catch(err){report(err);}});
 }
 on('entry',e=>{e.preventDefault();finish();setFret(Number($('fret').value));$('fret').value='';},'submit');
-on('delete',()=>{finish();setFret(null);});
+on('delete',clearSelection);
+on('copy',copySelection);
+on('paste',pasteSelection);
+on('extend',()=>{ anchor=here; },'change');
 on('undo',()=>history());
 on('redo',()=>history(true));
-on('blank',()=>{finish();commit({...blankTab(),tuning:[...state.tab.tuning]},'Untitled tab');message('Blank tab ready.');});
-on('demo',()=>{finish();commit(demoTab(),'Demo riff');message('Demo riff loaded.');});
+on('blank',()=>{finish();resetSelection();commit({...blankTab(),tuning:[...state.tab.tuning]},'Untitled tab');message('Blank tab ready.');});
+on('demo',()=>{finish();resetSelection();commit(demoTab(),'Demo riff');message('Demo riff loaded.');});
 on('bar',()=>{finish();commit(normalizeTab({...state.tab,bars:state.tab.bars+1}));});
 on('tempo',()=>{
   const value=$('tempo').valueAsNumber;finish();
@@ -252,6 +372,7 @@ on('file',async e=>{
   if(file.size>256*1024) throw new Error('Tab file exceeds the 256 KiB limit.');
   const tab=normalizeTab(JSON.parse(await file.text()));
   finish();
+  resetSelection();
   commit(tab,file.name.replace(/(?:\.tab)?\.json$/i,'')||'Opened tab');
   message('Tab opened.');
 },'change');

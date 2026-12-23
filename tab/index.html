@@ -32,7 +32,7 @@
     </div>
     <div class="strip"><span id="score-name">DEMO RIFF</span><span id="location">STRING 1 · BAR 1</span></div>
     <div class="scroll" aria-label="Scrollable guitar tab">
-      <div id="grid" role="grid" aria-label="Guitar tablature"></div>
+      <div id="grid" role="grid" aria-multiselectable="true" aria-label="Guitar tablature"></div>
     </div>
     <div class="tools edit">
       <label class="control">Length <select id="length">
@@ -40,11 +40,17 @@
         <option value="4">½ note</option><option value="8">Whole note</option>
       </select></label>
       <form id="entry"><label class="control">Fret <input id="fret" type="number" inputmode="numeric" min="0" max="24" required placeholder="0–24"></label><button type="submit">Set</button></form>
-      <button id="delete" type="button">Erase fret</button>
       <button id="undo" type="button">Undo</button>
       <button id="redo" type="button">Redo</button>
       <button id="bar" type="button">+ Bar</button>
     </div>
+    <div class="tools selection" aria-label="Selection tools">
+      <label class="loop"><input id="extend" type="checkbox"> Select range</label>
+      <button id="copy" type="button">Copy</button>
+      <button id="paste" type="button">Paste</button>
+      <button id="delete" type="button">Clear</button>
+    </div>
+    <p class="hint">Select with <kbd>Shift</kbd> + arrows or click, or drag across cells. <kbd>Ctrl/⌘</kbd> + click picks individual cells.</p>
     <p class="hint">On the grid: <kbd>0–24</kbd> fret <b>·</b> <kbd>↑ ↓ ← →</kbd> move <b>·</b> <kbd>Space</kbd> next step <b>·</b> <kbd>Backspace</kbd> erase</p>
     <p id="status" role="status"></p>
   </section>

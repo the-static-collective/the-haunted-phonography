@@ -30,6 +30,24 @@ notes in the same column on different strings play together.
   SMF Type 0 engine. **Save receipt** records the tab, performance and
   MIDI hashes for this version.
 
+## Copy, paste, and clear a group of notes
+
+- **Drag** across a chord or riff, or click the first cell and use
+  **Shift + click** or **Shift + arrows** to select a rectangle.
+- **Ctrl/⌘ + click** toggles individual cells. **Ctrl/⌘ + A** selects the
+  whole grid when the cursor is on it. On touch, tap a starting cell,
+  check **Select range**, and tap the other corner.
+- Use **Copy**, then click the top-left destination and use **Paste**.
+  **Ctrl/⌘ + C / V** work on the grid too. The clipboard lives inside
+  this open editor; it is not shared across tabs or apps.
+- Paste preserves relative string positions, rhythm and note lengths.
+  Notes overwrite occupied destination cells, but gaps do not erase
+  anything. A paste that would put a note off the strings or past the
+  bars is refused without changing the score.
+- **Clear** or **Delete** removes only selected notes. Paste and Clear
+  each undo in one step. A copied shape uses the current tuning when
+  pasted; **Keep pitches** is the separate tuning-switch action.
+
 ## Same riff, different tuning
 
 The tuning names run from the **lowest** string to the highest. The
