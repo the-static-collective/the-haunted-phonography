@@ -23,18 +23,44 @@ notes in the same column on different strings play together.
 - Use **Length** for the selected fret or the next one you enter. A new
   note on the same string ends the previous one; notes can also end at
   the score boundary. The authored duration stays in the tab file.
-- You can change tempo, choose Standard, Drop D or DADGAD, add bars up
-  to 16, undo/redo changes, and play or loop the result.
+- You can change tempo, switch tunings, add bars up to 16, undo/redo
+  changes, and play or loop the result.
 - **Save tab** keeps the editable version. **Open tab** reads that file
   back. Work is in memory until you save. **Export MIDI** uses the existing
   SMF Type 0 engine. **Save receipt** records the tab, performance and
   MIDI hashes for this version.
 
+## Same riff, different tuning
+
+The tuning names run from the **lowest** string to the highest. The
+three C presets sit alongside Standard, Drop D and DADGAD:
+
+- **CGCEGC:** C2 G2 C3 E3 G3 C4
+- **CGCEGD:** C2 G2 C3 E3 G3 D4
+- **CGCGCE:** C2 G2 C3 G3 C4 E4
+
+Pick another tuning with **Keep pitches** checked (the default). The tab
+rewrites its string and fret positions to preserve the same pitches,
+onsets and audible note lengths, even when notes overlap. It prefers
+nearby positions and keeping a note on its string when that fits. This
+is a proposed fingering; it does not check hand stretches or promise the
+most comfortable voicing. **Undo** gets the original fingering back.
+
+For example, the open high C in CGCEGC becomes fret 5 on the G string
+in CGCEGD. If notes cannot fit within frets 0–24 on separate strings, the
+editor leaves the tab unchanged instead of moving any note by an octave
+or silently shortening it. If a very dense passage hits the search
+limit, it also leaves the tab unchanged and says why.
+
+Uncheck **Keep pitches** to keep the fret numbers literally while
+retuning. That's the mode where the pitches may change.
+
 ## What the engine knows
 
-The human wrote the string and fret. Pitch is the tuning's open pitch
-plus that fret, and the literal resolution keeps that provenance on
-the note. Six distinct MIDI channels preserve simultaneous unisons
+Pitch is the tuning's open pitch plus the written fret. The literal
+resolution keeps the tab's coordinate on the note. A tuning change can
+rewrite that coordinate as a new fingering, not a claim about an original
+performance. Six distinct MIDI channels preserve simultaneous unisons
 on separate strings. MIDI and the Web Audio preview consume the same
 resolved pitch, onset and duration. The preview is a simple plucked
 synth, not a sampled guitar. The existing source-analysis and mutation

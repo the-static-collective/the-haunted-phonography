@@ -23,10 +23,12 @@
       <button id="stop" type="button">Stop</button>
       <label class="loop"><input id="loop" type="checkbox"> Loop</label>
       <label class="control">Tempo <input id="tempo" type="number" min="35" max="300" aria-label="Tempo in BPM"> BPM</label>
-      <label class="control">Tuning <select id="tuning">
+      <label class="control">Tuning <select id="tuning" aria-label="Tuning">
         <option value="standard">Standard</option><option value="dropD">Drop D</option><option value="dadgad">DADGAD</option>
+        <option value="cgcegc">CGCEGC</option><option value="cgcegd">CGCEGD</option><option value="cgcgce">CGCGCE</option>
         <option value="custom" disabled>From file</option>
       </select></label>
+      <label class="loop" title="Rewrite the tab to keep the same sounding notes. Turn off to keep the fret numbers instead."><input id="keep-pitches" type="checkbox" checked> Keep pitches</label>
     </div>
     <div class="strip"><span id="score-name">DEMO RIFF</span><span id="location">STRING 1 · BAR 1</span></div>
     <div class="scroll" aria-label="Scrollable guitar tab">

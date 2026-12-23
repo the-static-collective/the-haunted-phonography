@@ -2,6 +2,15 @@
 import {encodeMidiBytes} from './midi.mjs';
 
 export const STANDARD_TUNING = Object.freeze([64,59,55,50,45,40]);
+// Presets are stored from the highest (string 1) to lowest string.
+export const TUNING_PRESETS = Object.freeze({
+  standard:STANDARD_TUNING,
+  dropD:Object.freeze([64,59,55,50,45,38]),
+  dadgad:Object.freeze([62,57,55,50,45,38]),
+  cgcegc:Object.freeze([60,55,52,48,43,36]),
+  cgcegd:Object.freeze([62,55,52,48,43,36]),
+  cgcgce:Object.freeze([64,60,55,48,43,36])
+});
 export const STEPS_PER_BAR = 8;
 export const MAX_BARS = 16;
 export const MAX_FRET = 24;
@@ -49,13 +58,16 @@ export function editTab(value, change) {
   return normalizeTab({...value,notes});
 }
 
-export function fingeringCandidates(pitch,tuning) {
-  requireRange(pitch,0,127,'pitch');
-  const open=normalizeTab({...blankTab(),tuning}).tuning;
+function positions(pitch, open) {
   return open.flatMap((note,string)=>{
     const fret=pitch-note;
     return finiteInt(fret,0,MAX_FRET)?[{string,fret}]:[];
   });
+}
+
+export function fingeringCandidates(pitch,tuning) {
+  requireRange(pitch,0,127,'pitch');
+  return positions(pitch,normalizeTab({...blankTab(),tuning}).tuning);
 }
 
 export const pitchAt = (tab,string,fret) => tab.tuning[string]+fret;
@@ -78,6 +90,54 @@ export function resolveTab(value) {
     endTick:limit*STEP,mutation:{law:'literal-tab-tuning/v1',stream:null,seed:null},
     events,retainedUncertaintyRefs:[]
   };
+}
+
+// Search for a complete, exact placement before replacing any notation.
+// A position remains occupied until the *sounding* note ends, not simply
+// until the next onset. Respect duplicate pitches in a chord.
+export function retab(value, tuning) {
+  const source=normalizeTab(value);
+  const target=normalizeTab({...source,tuning,notes:[]});
+  if (target.tuning.every((pitch,i)=>pitch===source.tuning[i])) return source;
+
+  const input=resolveTab(source).events.map(e=>{
+    const step=e.tick/STEP,length=e.durationTicks/STEP;
+    const {string,fret}=e.provenance;
+    const candidates=positions(e.note,target.tuning).sort((a,b)=>
+      Number(a.string!==string)-Number(b.string!==string) ||
+      Math.abs(a.fret-fret)-Math.abs(b.fret-fret) || a.fret-b.fret || a.string-b.string);
+    if(!candidates.length) {
+      throw new RangeError(`Can't keep pitch ${e.note} in bar ${Math.floor(step/STEPS_PER_BAR)+1} (step ${step%STEPS_PER_BAR+1}) within frets 0–${MAX_FRET}. Tab unchanged.`);
+    }
+    return {step,length,candidates};
+  }).sort((a,b)=>a.step-b.step || a.candidates.length-b.candidates.length);
+
+  const failed=new Set(), busy=Array(6).fill(0), out=[];
+  let work=0;
+  function assign(i) {
+    if(i===input.length) return true;
+    const {step,length,candidates}=input[i];
+    const key=i+'|'+busy.map(end=>end>step?end:0).join(',');
+    if(failed.has(key)) return false;
+    if(++work>50000) {
+      throw new RangeError('This switch has too many fingering combinations to check quickly. Tab unchanged.');
+    }
+    for(const p of candidates) {
+      const previous=busy[p.string];
+      if(previous>step) continue;
+      busy[p.string]=step+length;
+      out.push({step,length,...p});
+      if(assign(i+1)) return true;
+      out.pop();
+      busy[p.string]=previous;
+    }
+    failed.add(key);
+    return false;
+  }
+  if(!assign(0)) {
+    throw new RangeError("Can't fit all overlapping notes on distinct strings in that tuning. Tab unchanged.");
+  }
+  return normalizeTab({...target,notes:out});
 }
 
 async function hash(bytes) {

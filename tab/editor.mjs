@@ -1,11 +1,11 @@
 import {blankTab, demoTab, editTab, makeTabExport, MAX_BARS, normalizeTab, pitchAt,
-  resolveTab, STANDARD_TUNING, STEPS_PER_BAR} from '../src/tab.mjs';
+  resolveTab, retab, TUNING_PRESETS, STEPS_PER_BAR} from '../src/tab.mjs';
 import {encodeMidiBytes} from '../src/midi.mjs';
 import {createSound} from './audio.mjs';
 
 const $=id=>document.getElementById(id);
 const grid=$('grid');
-const tunings={standard:STANDARD_TUNING,dropD:[64,59,55,50,45,38],dadgad:[62,57,55,50,45,38]};
+const tunings=TUNING_PRESETS;
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pitchName=n=>names[n%12]+(Math.floor(n/12)-1);
 const state={tab:demoTab(),name:'Demo riff'};
@@ -94,6 +94,9 @@ function select(string,step,focus=true) {
   if(note) $('length').value=String(note.length);
   $('location').textContent=`STRING ${string+1} · BAR ${Math.floor(step/8)+1} · ${step%8+1}/8`;
 }
+function showTuning() {
+  $('tuning').value=Object.keys(tunings).find(k=>tunings[k].every((n,i)=>n===state.tab.tuning[i]))??'custom';
+}
 function paint() {
   const tab=state.tab,steps=tab.bars*STEPS_PER_BAR;
   const focused=grid.contains(document.activeElement);
@@ -141,7 +144,7 @@ function paint() {
   select(here.string,Math.min(here.step,steps-1),focused);
   $('score-name').textContent=state.name;
   $('tempo').value=tab.tempoBpm;
-  $('tuning').value=Object.keys(tunings).find(k=>tunings[k].every((n,i)=>n===tab.tuning[i]))??'custom';
+  showTuning();
   $('undo').disabled=!prior.length;$('redo').disabled=!next.length;
   $('bar').disabled=tab.bars>=MAX_BARS;
 }
@@ -184,7 +187,7 @@ on('entry',e=>{e.preventDefault();finish();setFret(Number($('fret').value));$('f
 on('delete',()=>{finish();setFret(null);});
 on('undo',()=>history());
 on('redo',()=>history(true));
-on('blank',()=>{finish();commit(blankTab(),'Untitled tab');message('Blank tab ready.');});
+on('blank',()=>{finish();commit({...blankTab(),tuning:[...state.tab.tuning]},'Untitled tab');message('Blank tab ready.');});
 on('demo',()=>{finish();commit(demoTab(),'Demo riff');message('Demo riff loaded.');});
 on('bar',()=>{finish();commit(normalizeTab({...state.tab,bars:state.tab.bars+1}));});
 on('tempo',()=>{
@@ -202,7 +205,16 @@ on('length',()=>{
 on('tuning',()=>{
   const tuning=tunings[$('tuning').value];
   finish();
-  if(tuning) commit(normalizeTab({...state.tab,tuning}));
+  if(!tuning) return;
+  const keep=$('keep-pitches').checked;
+  try {
+    if(commit(keep?retab(state.tab,tuning):normalizeTab({...state.tab,tuning}))) {
+      message(keep?'Tuning switched. Same pitches and rhythm.':'Retuned. Fret numbers stayed the same; pitches may have changed.');
+    }
+  } catch(e) {
+    showTuning();
+    throw e;
+  }
 },'change');
 on('play',async ()=>{
   finish();
