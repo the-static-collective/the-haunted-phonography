@@ -1,15 +1,21 @@
 import {blankTab, demoTab, editTab, makeTabExport, MAX_BARS, normalizeTab, pitchAt,
-  resolveTab, retab, TUNING_PRESETS, STEPS_PER_BAR} from '../src/tab.mjs';
+  resolveTab, retab, TUNING_PRESETS, UKULELE_TUNINGS, STEPS_PER_BAR} from '../src/tab.mjs';
 import {encodeMidiBytes} from '../src/midi.mjs';
 import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
 import {createSound} from './audio.mjs';
 
 const $=id=>document.getElementById(id);
 const grid=$('grid');
-const tunings=TUNING_PRESETS;
+const instrument=()=>state.tab.instrument??'guitar';
+const tunings=()=>instrument()==='ukulele'?UKULELE_TUNINGS:TUNING_PRESETS;
+const tuningLabels={
+  standard:'Standard',dropD:'Drop D',dadgad:'DADGAD',cgcegc:'CGCEGC',cgcegd:'CGCEGD',cgcgce:'CGCGCE',
+  highG:'High G · gCEA',lowG:'Low G · GCEA',baritone:'Baritone · DGBE'
+};
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pitchName=n=>names[n%12]+(Math.floor(n/12)-1);
 const state={tab:demoTab(),name:'Demo riff'};
+const drafts=new Map();
 let here={string:0,step:0}, prior=[], next=[], cells=[], playing=null, pending=null;
 let anchor=here, selected=[here], clipboard=[], drag=null, ignoreClick=false;
 const message=s=>{$('status').textContent=s;};
@@ -157,14 +163,38 @@ function resetSelection() {
 }
 
 function showTuning() {
-  $('tuning').value=Object.keys(tunings).find(k=>tunings[k].every((n,i)=>n===state.tab.tuning[i]))??'custom';
+  const menu=$('tuning'),kind=instrument(),options=tunings();
+  if(menu.dataset.instrument!==kind) {
+    menu.replaceChildren(...Object.keys(options).map(key=>new Option(tuningLabels[key],key)),
+      new Option('From file','custom'));
+    menu.lastElementChild.disabled=true;
+    menu.dataset.instrument=kind;
+  }
+  menu.value=Object.keys(options).find(k=>options[k].every((n,i)=>n===state.tab.tuning[i]))??'custom';
+  $('instrument').value=kind;
+  $('instrument-tag').textContent=kind==='ukulele'?'FOUR STRINGS. NO SETUP.':'SIX STRINGS. NO SETUP.';
+}
+
+function switchInstrument(kind) {
+  if(instrument()===kind) return;
+  finish();
+  sound.stop();
+  drafts.set(instrument(),{...snapshot(),prior,next,clipboard});
+  const draft=drafts.get(kind)??{
+    tab:demoTab(kind),name:kind==='ukulele'?'Uke demo':'Demo riff',prior:[],next:[],clipboard:[]
+  };
+  Object.assign(state,{tab:draft.tab,name:draft.name});
+  ({prior,next,clipboard}=draft);
+  resetSelection();
+  grid.parentElement.scrollLeft=0;
+  paint();
 }
 function paint() {
   const tab=state.tab,steps=tab.bars*STEPS_PER_BAR;
   const focused=grid.contains(document.activeElement);
   grid.style.setProperty('--steps',steps);
   grid.setAttribute('aria-colcount',steps+1);
-  grid.setAttribute('aria-rowcount',7);
+  grid.setAttribute('aria-rowcount',tab.tuning.length+1);
   const frag=document.createDocumentFragment();
   function row() {
     const el=document.createElement('div');
@@ -183,13 +213,13 @@ function paint() {
     span(i%8===0?`${i/8+1}.1`:i%2===0?String((i%8)/2+1):'·',
       'beat'+(i%8===0?' line':''),ruler,'columnheader');
   }
-  const notes=new Map(tab.notes.map(n=>[n.step*6+n.string,n]));
+  const notes=new Map(tab.notes.map(n=>[cellKey(n),n]));
   cells=tab.tuning.map((open,string)=>{
     const stringRow=row();
     span(pitchName(open),'label',stringRow,'rowheader');
     return Array.from({length:steps},(_,step)=>{
       const element=document.createElement('button');
-      const n=notes.get(step*6+string);
+      const n=notes.get(cellKey({step,string}));
       element.type='button'; element.tabIndex=-1;
       element.className='cell'+(step%8===0?' line':'');
       element.dataset.string=string;element.dataset.step=step;
@@ -266,7 +296,7 @@ grid.addEventListener('keydown',e=>{
       if(action==='v') pasteSelection();
       if(action==='a') {
         finish();anchor={string:0,step:0};
-        selected=boxCells(anchor,{string:5,step:max});
+        selected=boxCells(anchor,{string:state.tab.tuning.length-1,step:max});
         showSelection(true,false);
       }
     } catch(err) {report(err);}
@@ -279,7 +309,7 @@ grid.addEventListener('keydown',e=>{
   if (Object.hasOwn(moves,key)) {
     e.preventDefault();
     const [s,p]=moves[key];
-    select({string:Math.max(0,Math.min(5,s)),step:Math.max(0,Math.min(max,p))},{extend:e.shiftKey});
+    select({string:Math.max(0,Math.min(state.tab.tuning.length-1,s)),step:Math.max(0,Math.min(max,p))},{extend:e.shiftKey});
   } else if (key==='Backspace'||key==='Delete') {
     e.preventDefault();clearSelection();
   } else if (key==='Enter') {
@@ -307,8 +337,8 @@ on('paste',pasteSelection);
 on('extend',()=>{ anchor=here; },'change');
 on('undo',()=>history());
 on('redo',()=>history(true));
-on('blank',()=>{finish();resetSelection();commit({...blankTab(),tuning:[...state.tab.tuning]},'Untitled tab');message('Blank tab ready.');});
-on('demo',()=>{finish();resetSelection();commit(demoTab(),'Demo riff');message('Demo riff loaded.');});
+on('blank',()=>{finish();resetSelection();commit({...blankTab(instrument()),tuning:[...state.tab.tuning]},'Untitled tab');message('Blank tab ready.');});
+on('demo',()=>{finish();resetSelection();commit(demoTab(instrument()),instrument()==='ukulele'?'Uke demo':'Demo riff');message('Demo riff loaded.');});
 on('bar',()=>{finish();commit(normalizeTab({...state.tab,bars:state.tab.bars+1}));});
 on('tempo',()=>{
   const value=$('tempo').valueAsNumber;finish();
@@ -322,8 +352,13 @@ on('length',()=>{
   if(n) commit(editTab(state.tab,{...n,length:value}));
   $('length').value=String(value);
 },'change');
+on('instrument',()=>{
+  const kind=$('instrument').value;
+  switchInstrument(kind);
+  message(kind==='ukulele'?'Ukulele draft ready.':'Guitar draft ready.');
+},'change');
 on('tuning',()=>{
-  const tuning=tunings[$('tuning').value];
+  const tuning=tunings()[$('tuning').value];
   finish();
   if(!tuning) return;
   const keep=$('keep-pitches').checked;
@@ -372,6 +407,7 @@ on('file',async e=>{
   if(file.size>256*1024) throw new Error('Tab file exceeds the 256 KiB limit.');
   const tab=normalizeTab(JSON.parse(await file.text()));
   finish();
+  switchInstrument(tab.instrument??'guitar');
   resetSelection();
   commit(tab,file.name.replace(/(?:\.tab)?\.json$/i,'')||'Opened tab');
   message('Tab opened.');

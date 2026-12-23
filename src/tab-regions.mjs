@@ -14,7 +14,7 @@ export function boxCells(a,b) {
 }
 
 function picked(tab,cells) {
-  if(cells.some(({string,step})=>!Number.isInteger(string)||string<0||string>5||
+  if(cells.some(({string,step})=>!Number.isInteger(string)||string<0||string>=tab.tuning.length||
        !Number.isInteger(step)||step<0||step>=tab.bars*STEPS_PER_BAR)) {
     throw new RangeError('Select cells inside the tab.');
   }
@@ -40,7 +40,7 @@ export function pasteCells(value,clip,at) {
   const tab=normalizeTab(value);
   picked(tab,[at]);
   const incoming=clip.map(n=>({...n,step:at.step+n.step,string:at.string+n.string}));
-  if(incoming.some(n=>n.string<0||n.string>5))
+  if(incoming.some(n=>n.string<0||n.string>=tab.tuning.length))
     throw new RangeError('Paste would run past the strings. Pick a higher string. Tab unchanged.');
   if(incoming.some(n=>n.step<0||n.step>=tab.bars*STEPS_PER_BAR))
     throw new RangeError('Paste would run past the bars. Add a bar or paste earlier. Tab unchanged.');

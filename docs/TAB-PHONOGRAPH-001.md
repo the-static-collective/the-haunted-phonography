@@ -30,6 +30,24 @@ notes in the same column on different strings play together.
   SMF Type 0 engine. **Save receipt** records the tab, performance and
   MIDI hashes for this version.
 
+## Ukulele
+
+Choose **Instrument → Ukulele** for a four-string grid and a short
+C–Am–F–G7 demo. The presets, listed from string 4 to string 1, are:
+
+- **High G (gCEA)**: G4 C4 E4 A4. The G is above the C and E.
+- **Low G (GCEA)**: G3 C4 E4 A4.
+- **Baritone (DGBE)**: D3 G3 B3 E4.
+
+Click **New tab** for a blank uke score in the current tuning. The
+keyboard, selection, loop, save and MIDI tools are the same as on
+guitar. **Keep pitches** rewrites notation when switching uke tunings
+where it fits. Changing instruments is different: it switches between
+separate drafts, with separate undo and clipboard histories. Save the
+drafts you want to keep before closing the page. When you open a saved
+tab, its instrument is selected automatically. Existing guitar files
+still open as guitar.
+
 ## Copy, paste, and clear a group of notes
 
 - **Drag** across a chord or riff, or click the first cell and use
@@ -78,8 +96,8 @@ retuning. That's the mode where the pitches may change.
 Pitch is the tuning's open pitch plus the written fret. The literal
 resolution keeps the tab's coordinate on the note. A tuning change can
 rewrite that coordinate as a new fingering, not a claim about an original
-performance. Six distinct MIDI channels preserve simultaneous unisons
-on separate strings. MIDI and the Web Audio preview consume the same
+performance. Separate MIDI channels preserve simultaneous unisons on
+different strings. MIDI and the Web Audio preview consume the same
 resolved pitch, onset and duration. The preview is a simple plucked
 synth, not a sampled guitar. The existing source-analysis and mutation
 pipeline is unchanged.

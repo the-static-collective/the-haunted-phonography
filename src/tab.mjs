@@ -2,7 +2,8 @@
 import {encodeMidiBytes} from './midi.mjs';
 
 export const STANDARD_TUNING = Object.freeze([64,59,55,50,45,40]);
-// Presets are stored from the highest (string 1) to lowest string.
+// Presets are in tab-display order: string 1 first, bass-side last.
+// A re-entrant uke does not descend in pitch all the way down the grid.
 export const TUNING_PRESETS = Object.freeze({
   standard:STANDARD_TUNING,
   dropD:Object.freeze([64,59,55,50,45,38]),
@@ -11,6 +12,12 @@ export const TUNING_PRESETS = Object.freeze({
   cgcegd:Object.freeze([62,55,52,48,43,36]),
   cgcgce:Object.freeze([64,60,55,48,43,36])
 });
+export const UKULELE_TUNINGS = Object.freeze({
+  highG:Object.freeze([69,64,60,67]),
+  lowG:Object.freeze([69,64,60,55]),
+  baritone:Object.freeze([64,59,55,50])
+});
+const defaults = Object.freeze({guitar:STANDARD_TUNING,ukulele:UKULELE_TUNINGS.highG});
 export const STEPS_PER_BAR = 8;
 export const MAX_BARS = 16;
 export const MAX_FRET = 24;
@@ -23,22 +30,30 @@ function requireRange(v,min,max,field) {
   return v;
 }
 
-export const blankTab = () => ({
-  schema:SCHEMA, tempoBpm:100, bars:2, tuning:[...STANDARD_TUNING], notes:[]
-});
+function defaultTuning(instrument) {
+  if(!Object.hasOwn(defaults,instrument)) throw new TypeError('Unknown tab instrument.');
+  return defaults[instrument];
+}
+
+export function blankTab(instrument='guitar') {
+  return {schema:SCHEMA,...(instrument==='ukulele'?{instrument}:{}),
+    tempoBpm:100,bars:2,tuning:[...defaultTuning(instrument)],notes:[]};
+}
 
 export function normalizeTab(value) {
   if (value?.schema!==SCHEMA) throw new TypeError('This is not a Tab Phonograph score.');
+  const instrument=value.instrument??'guitar';
+  const strings=defaultTuning(instrument).length;
   const bars = requireRange(value.bars,1,MAX_BARS,'bars');
   const tempoBpm = requireRange(value.tempoBpm,35,300,'tempo');
-  if (!Array.isArray(value.tuning) || value.tuning.length!==6) throw new TypeError('Use six tuning notes.');
+  if (!Array.isArray(value.tuning) || value.tuning.length!==strings) throw new TypeError(`Use ${strings} tuning notes for this instrument.`);
   const tuning=Array.from(value.tuning,n=>requireRange(n,0,127-MAX_FRET,'tuning note'));
-  if (!Array.isArray(value.notes) || value.notes.length>bars*STEPS_PER_BAR*6)
+  if (!Array.isArray(value.notes) || value.notes.length>bars*STEPS_PER_BAR*strings)
     throw new TypeError('Invalid note list.');
   const seen=new Set();
   const notes=Array.from(value.notes,row=>{
     const step=requireRange(row?.step,0,bars*STEPS_PER_BAR-1,'step');
-    const string=requireRange(row?.string,0,5,'string');
+    const string=requireRange(row?.string,0,strings-1,'string');
     const fret=requireRange(row?.fret,0,MAX_FRET,'fret');
     const length=requireRange(row?.length,1,8,'duration');
     const key=step*6+string;
@@ -46,13 +61,13 @@ export function normalizeTab(value) {
     seen.add(key);
     return {step,string,fret,length};
   }).sort((a,b)=>a.step-b.step || a.string-b.string);
-  return {schema:SCHEMA,tempoBpm,bars,tuning,notes};
+  return {schema:SCHEMA,...(instrument==='ukulele'?{instrument}:{}),tempoBpm,bars,tuning,notes};
 }
 
 export function editTab(value, change) {
   const {step,string,fret,length}=change;
   requireRange(step,0,value.bars*STEPS_PER_BAR-1,'step');
-  requireRange(string,0,5,'string');
+  requireRange(string,0,value.tuning.length-1,'string');
   const notes=value.notes.filter(n=>n.step!==step || n.string!==string);
   if (fret!==null) notes.push({step,string,fret,length});
   return normalizeTab({...value,notes});
@@ -67,7 +82,7 @@ function positions(pitch, open) {
 
 export function fingeringCandidates(pitch,tuning) {
   requireRange(pitch,0,127,'pitch');
-  return positions(pitch,normalizeTab({...blankTab(),tuning}).tuning);
+  return positions(pitch,normalizeTab({...blankTab(tuning?.length===4?'ukulele':'guitar'),tuning}).tuning);
 }
 
 export const pitchAt = (tab,string,fret) => tab.tuning[string]+fret;
@@ -75,7 +90,7 @@ export const pitchAt = (tab,string,fret) => tab.tuning[string]+fret;
 export function resolveTab(value) {
   const tab=normalizeTab(value);
   const limit=tab.bars*STEPS_PER_BAR;
-  const next=Array(6).fill(limit);
+  const next=Array(tab.tuning.length).fill(limit);
   const events=tab.notes.toReversed().map(n=>{
     const end=Math.min(n.step+n.length,next[n.string]);
     next[n.string]=n.step;
@@ -112,7 +127,7 @@ export function retab(value, tuning) {
     return {step,length,candidates};
   }).sort((a,b)=>a.step-b.step || a.candidates.length-b.candidates.length);
 
-  const failed=new Set(), busy=Array(6).fill(0), out=[];
+  const failed=new Set(), busy=Array(target.tuning.length).fill(0), out=[];
   let work=0;
   function assign(i) {
     if(i===input.length) return true;
@@ -160,8 +175,17 @@ export async function makeTabExport(value) {
   };
 }
 
-export function demoTab() {
-  return normalizeTab({...blankTab(),notes:[
+export function demoTab(instrument='guitar') {
+  if(instrument==='ukulele') {
+    // An original two-bar C–Am–F–G7 sketch, voiced on a high-G uke.
+    const shapes=[[3,0,0,0],[0,0,0,2],[0,1,0,2],[2,1,2,0]];
+    const notes=shapes.flatMap((shape,beat)=>
+      shape.map((fret,string)=>({step:beat*4,string,fret,length:3})));
+    notes.push({step:3,string:0,fret:5,length:1},{step:7,string:0,fret:3,length:1},
+      {step:11,string:0,fret:0,length:1},{step:15,string:0,fret:2,length:1});
+    return normalizeTab({...blankTab(instrument),tempoBpm:95,notes});
+  }
+  return normalizeTab({...blankTab(instrument),notes:[
     [0,3,7,1],[1,3,9,1],[2,2,7,1],[3,2,9,2],[5,3,9,1],[6,3,7,2],
     [8,4,9,1],[9,4,7,1],[10,3,7,2],[12,1,5,2],[12,2,6,2],[12,3,7,2]
   ].map(([step,string,fret,length])=>({step,string,fret,length}))});
