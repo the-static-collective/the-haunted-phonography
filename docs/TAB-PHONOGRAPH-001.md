@@ -168,7 +168,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-010.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-011.html /path/to/esbuild
 npm test
 ```
 
@@ -225,3 +225,53 @@ the trace reference in the tab and web links; the full trace is a
 separate file, not bundled in a riff link. A proposal trace is not an
 acceptance receipt. Save it separately if you want to replay the
 decision later. Existing riff links still work in this version.
+
+## Rehearsal Room 011
+
+Open **Rehearsal Room** below Pass the Riff. Start a room from the current
+editor, then share its starting turn fragment and the same editor file
+with two writers. Both paste that fragment into the existing “Got a riff
+link back?” field, open their independent turn, change the music, and
+make a return link. The room accepts exactly two distinct returns whose
+declared parent is the frozen starting score. A link's name is a label,
+not a verified identity. A returned score is never silently installed in
+the editor.
+
+Hear the original or either take, or edit a separate copy. The first
+reunion uses conservative whole-track three-way comparison: when only
+one take changes a track, use that change; identical changes are used
+once. If two takes change a track differently, choose A, B or the starting
+track before hearing the reunion. No hidden last-writer-wins rule.
+Different tempo, instrument or tuning requires a later reconciliation
+capability and stops this merge. Hearing never adopts; Keep explicitly
+loads the new score into the editor (Undo restores the previous draft).
+No protected-rest enforcement, authenticated transport, or simultaneous
+editing is claimed in this slice.
+
+Save room & history downloads the full portable JSON: frozen starting
+riff, the two sibling takes, optional kept reunion with both parent IDs
+and selected tracks, MIDI/performance receipt, and native Band Runtime
+witness events. Reopen validates all musical content IDs, recomputes the
+reunion/receipt and cold-replays the witness. The room is unsigned and
+local; it establishes internal consistency, not authorship, delivery,
+license or publication rights. Each prior score remains playable and
+editable as a copy. Save again before leaving; there is no autosave.
+
+The source reuse is deliberately small: Groove Rooms' branch isolation
+and Groove Post's declared-parent/return boundary inspire the UI. The
+actual Band Runtime EventStore performs witness storage and replay;
+we use its capture/handoff/return shapes, not its whole DAW/runtime.
+`src/vendor/band-event-store.mjs` is the type-erased ES module of
+[Band Runtime src/store.ts](https://github.com/the-static-collective/band-runtime/blob/f2c889df90905eda533fe6d978cd1a52c788a33e/src/store.ts)
+(ISC, pinned commit f2c889df90905eda533fe6d978cd1a52c788a33e).
+Reproduce with esbuild 0.28.2, `--format=esm --platform=neutral --target=es2023`
+and the file's header as `--banner:js`. No runtime dependency or service.
+
+First specimen: 12-note guitar demo; sibling A adds an Answer note;
+sibling B adds the 33-hit Séance pattern. Preview leaves the current
+editor unchanged; the kept score resolves all 46 events to three MIDI
+tracks, and the saved room restores from a fresh process. Tests also
+cover divergent same-track choices, wrong parent, duplicates,
+incompatible setup, and altered room/witness/receipt. This is not yet
+an authenticated shared-room service; no backend or website publishing
+is required for the offline specimen.

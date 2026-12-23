@@ -134,6 +134,48 @@
     <p id="riff-feedback" role="status"></p>
     <p id="riff-privacy">Anyone with a link can hear that snapshot. Links contain the notes, can be forwarded, and can't be recalled. The app does not upload the song.</p>
   </section>
+  <details id="rehearsal" class="riff-panel" aria-label="Rehearsal Room">
+    <summary>Rehearsal Room · co-write a riff</summary>
+    <p>Send the same starting riff to two people. Hear their separate takes, then keep a new version without erasing either.</p>
+    <div class="tools">
+      <button id="room-start" type="button">Start room from this riff</button>
+      <label class="file button">Open room file <input id="room-open" type="file" accept=".json,application/json" aria-label="Open room file"></label>
+    </div>
+    <div id="room-active" hidden>
+      <h2 id="room-title"></h2>
+      <p id="room-base"></p>
+      <div class="tools"><button id="room-hear-base" type="button">Hear starting riff</button><button id="room-edit-base" type="button">Edit copy of starting riff</button></div>
+      <label for="room-invite">Starting turn (same for both writers)</label>
+      <div class="tools riff-link-row">
+        <input id="room-invite" readonly spellcheck="false">
+        <button id="room-copy" type="button">Copy starting turn</button>
+      </div>
+      <p class="hint">Share this fragment and this editor file. Paste it into “Got a riff link back?” to open a separate turn. Each writer edits, then uses Make return link.</p>
+      <form id="room-return">
+        <label for="room-return-link">Add a returned turn</label>
+        <div class="tools riff-link-row">
+          <input id="room-return-link" placeholder="Paste returned turn link" maxlength="7712" required spellcheck="false">
+          <button id="room-add" type="submit">Add take</button>
+        </div>
+      </form>
+      <div id="room-takes" class="room-takes"></div>
+      <div id="room-compare" hidden>
+        <h3>Bring the parts together</h3>
+        <div id="room-choices"></div>
+        <div class="tools">
+          <button id="room-preview" type="button">Hear reunion</button>
+          <button id="room-keep" class="primary" type="button" disabled>Keep reunion in editor</button>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="room-hear-kept" type="button" hidden>Hear kept reunion</button>
+        <button id="room-edit-kept" type="button" hidden>Edit copy of kept reunion</button>
+        <button id="room-save" type="button">Save room &amp; history</button>
+      </div>
+    </div>
+    <p id="room-feedback" role="status"></p>
+    <p class="hint">This is a local room, not a live chat. Save its file to preserve the starting riff, both takes, and any kept reunion. Link ancestry does not verify a person's identity.</p>
+  </details>
   <p class="endnote">Files stay on this device. Save your tab to keep editing it later. MIDI keeps the notes, not the fret positions.</p>
 </main>
 <script type="module" src="./editor.mjs"></script>

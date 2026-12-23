@@ -5,6 +5,7 @@ import {answerChannel,blankAnswer,normalizeSession,resolveSession,sessionJson,se
 import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
 import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {draftRing,hearRing,keepRing} from '../src/tab-ring.mjs';
+import {createRoom,roomInvitation,addRoomTake,compareRoom,proposeReunion,keepReunion,openRoom,roomJson} from '../src/tab-room.mjs';
 import {createSound} from './audio.mjs';
 import {copyRiffText,extractRiffFragment,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
 import {DRUM_STEPS,KIT,canFillDrums,editDrums,fillDrums,normalizeDrums,seedDrums} from '../src/tab-drums.mjs';
@@ -31,7 +32,7 @@ const shareBase=document.querySelector('meta[name=riff-share-base]').content||
 let incoming=null,locked=false,baseSong=null;
 let here={string:0,step:0}, prior=[], next=[], cells=[], playing=null, pending=null;
 let anchor=here, selected=[here], clipboard=[], drag=null, ignoreClick=false;
-let reply=null,playOffset=0,ringRevision=0,lastRingReceipt=null;
+let reply=null,playOffset=0,ringRevision=0,lastRingReceipt=null,roomAudition=false;
 const message=s=>{$('status').textContent=s;};
 const report=e=>message(e instanceof Error?e.message:String(e));
 
@@ -43,10 +44,11 @@ function mark(step) {
   }
   playing=step;
 }
-const sound=createSound(step=>mark(step===null?null:
+const sound=createSound(step=>mark(step===null||roomAudition?null:
   state.track==='drums'?step:Math.floor(step/2)+playOffset),()=>message('Finished.'));
 
 function clearReply() {
+  roomAudition=false;
   ringRevision++;
   sound.stop();
   reply=null;
@@ -246,7 +248,7 @@ function paint() {
   for(const id of ['lead','answer','drums']) $('track-'+id).setAttribute('aria-pressed',String(id===state.track));
   for(const id of ['fret-tools','tab-selection','tab-answer','tuning-control','keep-pitch-control'])
     $(id).hidden=drumView||locked;
-  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions'])
+  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions','rehearsal'])
     $(id).hidden=locked;
   grid.inert=locked;
   for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView||locked;
@@ -572,6 +574,7 @@ on('tuning',()=>{
   }
 },'change');
 async function replayReply() {
+  roomAudition=false;
   if(!reply) return;
   const proposal=reply;
   const performance=proposal.kind==='ring'?hearRing(state.lead,proposal,answerTab()):hearAnswer(state.lead,proposal);
@@ -635,6 +638,7 @@ on('discard-reply',()=>{
   message('Reply discarded. Your tab is unchanged.');
 });
 on('play',async ()=>{
+  roomAudition=false;
   finish();
   const scope=$('solo').checked?state.track:'both';
   const performance=resolveSession(state,scope);
@@ -784,6 +788,129 @@ on('riff-open',e=>{
   window.open(local.href,'_blank','noopener');
   riffMessage('Opened a separate copy. This tab stayed unchanged.');
 },'submit');
+
+let room=null,roomPreview=null,roomBusy=false;
+const roomMessage=text=>{$('room-feedback').textContent=text;};
+const roomAction=fn=>async e=>{
+  if(e?.type==='submit')e.preventDefault();
+  if(roomBusy||locked)return;
+  roomBusy=true;
+  try{await fn(e);}catch(error){roomMessage(error.message??String(error));}
+  finally{roomBusy=false;}
+};
+function countRoomScore(file) {
+  const s=normalizeSession(file);
+  return `${s.lead.notes.length} original · ${s.answer?.notes.length??0} answer · ${s.drums?.hits.length??0} drum hits`;
+}
+async function hearRoom(file,label){
+  finish();sound.stop();roomAudition=true;
+  const performance=resolveSession(normalizeSession(file));
+  if(!performance.events.length){roomMessage(label+' is silent.');return;}
+  await sound.play(performance,()=>false);
+  roomMessage('Hearing '+label+'. The editor is unchanged.');
+}
+function editRoomCopy(file,label){
+  finish();
+  const s=normalizeSession(file);
+  resetSelection();commitSession({...s,drums:s.drums??null,track:'lead',name:label});
+  incoming=null;baseSong=null;$('riff-incoming').hidden=true;
+  $('make-turn-link').textContent='Make turn link';$('riff-name').value=label;
+  roomMessage('Editing a copy. Room history is unchanged; Undo restores the earlier editor.');
+}
+function paintRoom(){
+  $('room-start').disabled=$('room-open').disabled=Boolean(room);
+  $('room-active').hidden=!room;
+  roomPreview=null;
+  $('room-keep').disabled=true;
+  if(!room)return;
+  $('room-title').textContent=room.name;
+  $('room-base').textContent='Starting riff · '+room.base.id.slice(0,12)+' · '+countRoomScore(room.base.score);
+  try{$('room-invite').value=roomInvitation(room);$('room-copy').disabled=false;}
+  catch(error){$('room-invite').value='Starting riff too large for a link';$('room-copy').disabled=true;roomMessage(error.message);}
+  $('room-return').hidden=room.takes.length>=2;
+  $('room-takes').replaceChildren(...room.takes.map((take,i)=>{
+    const row=document.createElement('div');row.className='room-take';
+    const name=document.createElement('strong');name.textContent=`Take ${i?'B':'A'} · ${take.name}`;
+    const count=document.createElement('span');count.textContent=countRoomScore(take.score);
+    const hear=document.createElement('button');hear.type='button';hear.textContent=`Hear take ${i?'B':'A'}`;
+    hear.addEventListener('click',roomAction(()=>hearRoom(take.score,hear.textContent.slice(5))));
+    const edit=document.createElement('button');edit.type='button';edit.textContent=`Edit copy of take ${i?'B':'A'}`;
+    edit.addEventListener('click',roomAction(()=>editRoomCopy(take.score,take.name)));
+    row.append(name,count,hear,edit);return row;
+  }));
+  $('room-compare').hidden=room.takes.length!==2||Boolean(room.reunion);
+  $('room-hear-kept').hidden=$('room-edit-kept').hidden=!room.reunion;
+  $('room-choices').replaceChildren();
+  if(room.takes.length!==2||room.reunion)return;
+  try{
+    $('room-preview').disabled=false;
+    for(const row of compareRoom(room)){
+      const line=document.createElement('div');line.className='room-choice';
+      const label=document.createElement('strong');label.textContent=row.label;
+      line.append(label);
+      if(row.choice===null){
+        const select=document.createElement('select');select.dataset.roomTrack=row.key;
+        select.setAttribute('aria-label','Choose '+row.label+' take');
+        select.append(new Option('Both changed · choose',''),new Option('Take A','a'),new Option('Take B','b'),new Option('Starting riff','base'));
+        select.addEventListener('change',()=>{roomPreview=null;$('room-keep').disabled=true;});
+        line.append(select);
+      }else{
+        const detail=document.createElement('span');
+        detail.textContent=row.choice==='base'?'Unchanged':row.aChanged&&row.bChanged?'Same change in both':row.choice==='a'?'Take A':'Take B';
+        line.append(detail);
+      }
+      $('room-choices').append(line);
+    }
+  }catch(error){$('room-choices').textContent=error.message;$('room-preview').disabled=true;}
+}
+on('room-start',roomAction(async ()=>{
+  finish();
+  room=await createRoom(snapshot(),state.name);
+  paintRoom();roomMessage('Room started. Send the same starting turn to both writers.');
+}));
+on('room-copy',roomAction(async ()=>{
+  const output=$('room-invite');output.focus();output.select();output.setSelectionRange(0,output.value.length);
+  const copied=await copyRiffText(output.value,{copySelection:()=>document.execCommand('copy'),
+    writeText:navigator.clipboard?v=>navigator.clipboard.writeText(v):null});
+  roomMessage(copied?'Starting turn copied. Send this fragment with the editor.':'Starting turn selected. Copy it with your device.');
+}));
+on('room-return',roomAction(async ()=>{
+  room=await addRoomTake(room,$('room-return-link').value);
+  $('room-return-link').value='';
+  paintRoom();roomMessage(room.takes.length===2?'Both takes are safe here. Hear the reunion or choose a conflicting track first.':'Take A added. Bring back a separate take from the same starting riff.');
+}),'submit');
+on('room-hear-base',roomAction(()=>hearRoom(room.base.score,'starting riff')));
+on('room-hear-kept',roomAction(()=>hearRoom(room.reunion.score,'kept reunion')));
+on('room-edit-base',roomAction(()=>editRoomCopy(room.base.score,room.name+' · Starting riff')));
+on('room-edit-kept',roomAction(()=>editRoomCopy(room.reunion.score,room.name+' · Reunion')));
+on('room-preview',roomAction(async ()=>{
+  const choices=Object.fromEntries([...$('room-choices').querySelectorAll('select')].map(s=>[s.dataset.roomTrack,s.value||null]));
+  const preview=proposeReunion(room,choices);
+  roomPreview=preview;
+  await hearRoom(preview.score,'reunion');
+  $('room-keep').disabled=roomPreview!==preview;
+}));
+on('room-keep',roomAction(async ()=>{
+  if(!roomPreview)return;
+  finish();
+  const current=sessionJson(state),selectedPreview=roomPreview;
+  const adopted=await keepReunion(room,selectedPreview);
+  if(roomPreview!==selectedPreview||sessionJson(state)!==current)throw Error('Editor or choices changed; preview again before keeping.');
+  editRoomCopy(adopted.reunion.score,room.name+' · Reunion');
+  room=adopted;paintRoom();roomMessage('Reunion kept. Starting riff and both takes are still in the room. Save the room to preserve them; Undo restores the earlier editor.');
+}));
+on('room-save',roomAction(()=>{
+  download('phonograph.rehearsal.json',roomJson(room),'application/json');
+  roomMessage('Room saved with all takes and witness history.');
+}));
+on('room-open',roomAction(async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  if(file.size>1024*1024)throw Error('Room file exceeds 1 MiB.');
+  room=await openRoom(JSON.parse(await file.text()));
+  paintRoom();roomMessage('Room restored and verified. The editor is unchanged.');
+}),'change');
+
 const initialRiffHash=location.hash;
 window.addEventListener('hashchange',()=>{
   const changed=location.hash;

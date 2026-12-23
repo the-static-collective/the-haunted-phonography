@@ -87,3 +87,12 @@ footer.tools{margin-top:16px}
 .riff-name{display:block;width:min(100%,380px);font:inherit;min-height:38px;color:var(--paper);background:#141715;border:1px solid #596054;border-radius:6px;padding:6px 9px;margin-bottom:.65rem}
 
 #riff-separate{color:var(--lime)}
+
+#rehearsal summary{cursor:pointer;font-family:Georgia,serif;font-size:1.35rem;color:var(--lime)}
+#room-active{margin-top:16px}
+#room-active label{margin-top:12px}
+.room-takes{display:grid;gap:8px;margin:12px 0}
+.room-take,.room-choice{padding:10px;border:1px solid #485146;border-radius:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.room-take strong,.room-choice strong{flex:1;min-width:140px}
+#room-choices{display:grid;gap:6px;margin-bottom:10px}
+#room-feedback{color:var(--lime)}
