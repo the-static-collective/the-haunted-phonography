@@ -100,3 +100,28 @@ test('uke two-track file reopens exactly and receipt matches exported bytes',asy
   assert.equal(old.answer,null);
   assert.deepEqual(sessionMidi(old),encodeMidiBytes(resolveTab(lead)));
 });
+
+test('Haunted Drums shares the clock without taking a melodic channel',()=>{
+  const lead=editTab(blankTab(),{step:1,string:3,fret:5,length:3});
+  const answer=editTab(blankTab(),{step:1,string:3,fret:5,length:1});
+  const drums={bars:2,hits:[
+    {step:1,voice:'snare',level:'ghost'},
+    {step:2,voice:'kick',level:'accent'},
+    {step:2,voice:'bell',level:'hit'}
+  ]};
+  const session={lead,answer,drums};
+  const {format,tracks}=readMidi(sessionMidi(session));
+  assert.equal(format,1);
+  assert.deepEqual(tracks.map(t=>[t.name,t.tempo]),[['Original',1],['Answer',0],['Haunted Drums',0]]);
+  assert.deepEqual(tracks[0].events[0],{tick:240,type:0x93,note:55,velocity:80});
+  assert.equal(tracks[1].events[0].type&15,10);
+  assert.deepEqual(tracks[2].events.filter(e=>e.velocity),[
+    {tick:120,type:0x99,note:38,velocity:38},
+    {tick:240,type:0x99,note:36,velocity:120},
+    {tick:240,type:0x99,note:56,velocity:92}
+  ]);
+  assert.equal(readMidi(sessionMidi({...session,answer:null})).tracks.length,2);
+  assert.deepEqual(resolveSession(session).events.map(e=>e.tick),[120,240,240,240,240]);
+  assert.deepEqual(resolveSession(session,'drums').events.map(e=>e.provenance.voice),['snare','kick','bell']);
+  assert.deepEqual(normalizeSession(JSON.parse(sessionJson(session))),session);
+});

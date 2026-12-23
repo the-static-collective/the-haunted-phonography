@@ -1,10 +1,11 @@
 import {blankTab, demoTab, editTab, MAX_BARS, normalizeTab, pitchAt,
   retab, TUNING_PRESETS, UKULELE_TUNINGS, STEPS_PER_BAR} from '../src/tab.mjs';
-import {blankAnswer,normalizeSession,resolveSession,sessionJson,sessionMidi,sessionReceipt}
+import {answerChannel,blankAnswer,normalizeSession,resolveSession,sessionJson,sessionMidi,sessionReceipt}
   from '../src/tab-session.mjs';
 import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
 import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {createSound} from './audio.mjs';
+import {DRUM_STEPS,KIT,editDrums,normalizeDrums,seedDrums} from '../src/tab-drums.mjs';
 
 const $=id=>document.getElementById(id);
 const grid=$('grid');
@@ -16,9 +17,11 @@ const tuningLabels={
 };
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pitchName=n=>names[n%12]+(Math.floor(n/12)-1);
-const state={lead:demoTab(),answer:null,track:'lead',name:'Demo riff',
+const state={lead:demoTab(),answer:null,drums:null,track:'lead',name:'Demo riff',
   get tab(){return this.track==='lead'?this.lead:this.answer??blankAnswer(this.lead);}};
 const answerTab=()=>state.answer??blankAnswer(state.lead);
+const drums=()=>state.drums??{bars:state.lead.bars,hits:[]};
+let drumCursor={row:0,step:0};
 const drafts=new Map();
 let here={string:0,step:0}, prior=[], next=[], cells=[], playing=null, pending=null;
 let anchor=here, selected=[here], clipboard=[], drag=null, ignoreClick=false;
@@ -34,7 +37,8 @@ function mark(step) {
   }
   playing=step;
 }
-const sound=createSound(step=>mark(step===null?null:step+playOffset),()=>message('Finished.'));
+const sound=createSound(step=>mark(step===null?null:
+  state.track==='drums'?step:Math.floor(step/2)+playOffset),()=>message('Finished.'));
 
 function clearReply() {
   sound.stop();
@@ -43,12 +47,12 @@ function clearReply() {
 }
 
 function snapshot() {
-  const {lead,answer,track,name}=state;
-  return {lead,answer,track,name};
+  const {lead,answer,drums,track,name}=state;
+  return {lead,answer,drums,track,name};
 }
 function commitSession(changes) {
   const old=snapshot(), updated={...old,...changes};
-  if(JSON.stringify(old)===JSON.stringify(updated)) {showSelection();return false;}
+  if(JSON.stringify(old)===JSON.stringify(updated)) return false;
   prior=[...prior.slice(-95),old];
   next=[];
   clearReply();
@@ -202,10 +206,10 @@ function switchInstrument(kind) {
   clearReply();
   drafts.set(instrument(),{...snapshot(),prior,next,clipboard});
   const draft=drafts.get(kind)??{
-    lead:demoTab(kind),answer:null,track:'lead',name:kind==='ukulele'?'Uke demo':'Demo riff',prior:[],next:[],clipboard:[]
+    lead:demoTab(kind),answer:null,drums:null,track:'lead',name:kind==='ukulele'?'Uke demo':'Demo riff',prior:[],next:[],clipboard:[]
   };
-  const {lead,answer,track,name}=draft;
-  Object.assign(state,{lead,answer,track,name});
+  const {lead,answer,drums,track,name}=draft;
+  Object.assign(state,{lead,answer,drums,track,name});
   ({prior,next,clipboard}=draft);
   resetSelection();
   grid.parentElement.scrollLeft=0;
@@ -217,20 +221,33 @@ function switchTrack(track) {
   sound.stop();
   playOffset=0;
   state.track=track;
+  if(track==='drums')drumCursor={row:0,step:0};
   resetSelection();
   paint();
 }
 function paint() {
-  const tab=state.tab,ghostReply=state.track==='answer'?reply:null;
-  const actualSteps=tab.bars*STEPS_PER_BAR,steps=(ghostReply?.bars??tab.bars)*STEPS_PER_BAR;
-  for(const id of ['lead','answer']) $('track-'+id).setAttribute('aria-pressed',String(id===state.track));
+  const drumView=state.track==='drums';
+  grid.toggleAttribute('data-drums',drumView);
+  for(const id of ['lead','answer','drums']) $('track-'+id).setAttribute('aria-pressed',String(id===state.track));
+  for(const id of ['fret-tools','tab-selection','tab-answer','tuning-control','keep-pitch-control'])
+    $(id).hidden=drumView;
+  for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView;
+  $('drum-tools').hidden=$('drum-hint').hidden=!drumView;
   $('answer').disabled=state.track!=='lead';
   $('track-summary').textContent=reply?'Answer preview · not saved':
-    `${state.lead.notes.length} original · ${state.answer?.notes.length??0} answer notes`;
-  grid.setAttribute('aria-label',state.track==='lead'?'Original tablature':'Answer tablature');
+    `${state.lead.notes.length} original · ${state.answer?.notes.length??0} answer · ${drums().hits.length} drum hits`;
   $('reply-actions').hidden=!reply;
   $('answer').setAttribute('aria-expanded',String(Boolean(reply)));
+  $('score-name').textContent=drumView?'HAUNTED DRUMS':state.name;
+  $('tempo').value=state.lead.tempoBpm;
+  showTuning();
+  $('undo').disabled=!prior.length;$('redo').disabled=!next.length;
+  $('bar').disabled=(drumView?drums():state.tab).bars>=MAX_BARS;
   const focused=grid.contains(document.activeElement);
+  if(drumView){paintDrums(focused);return;}
+  const tab=state.tab,ghostReply=state.track==='answer'?reply:null;
+  const actualSteps=tab.bars*STEPS_PER_BAR,steps=(ghostReply?.bars??tab.bars)*STEPS_PER_BAR;
+  grid.setAttribute('aria-label',state.track==='lead'?'Original tablature':'Answer tablature');
   grid.style.setProperty('--steps',steps);
   grid.setAttribute('aria-colcount',steps+1);
   grid.setAttribute('aria-rowcount',tab.tuning.length+1);
@@ -280,11 +297,79 @@ function paint() {
   selected=selected.filter(c=>c.step<actualSteps);
   if(!selected.length) selected=[here];
   showSelection(focused,false);
-  $('score-name').textContent=state.name;
-  $('tempo').value=tab.tempoBpm;
-  showTuning();
-  $('undo').disabled=!prior.length;$('redo').disabled=!next.length;
-  $('bar').disabled=tab.bars>=MAX_BARS;
+}
+
+function paintDrums(focus) {
+  const part=drums(), steps=part.bars*DRUM_STEPS, frag=document.createDocumentFragment();
+  drumCursor.step=Math.min(drumCursor.step,steps-1);
+  grid.style.setProperty('--steps',steps);
+  grid.setAttribute('aria-label','Haunted drum sequencer');
+  grid.setAttribute('aria-colcount',steps+1);
+  grid.setAttribute('aria-rowcount',KIT.length+1);
+  function row(){
+    const el=document.createElement('div');
+    el.className='row';el.setAttribute('role','row');frag.append(el);
+    return el;
+  }
+  const ruler=row();
+  for(let i=-1;i<steps;i++){
+    const el=document.createElement('span');
+    el.className=i===-1?'label':i%16===0?'beat line':'beat';
+    el.setAttribute('role','columnheader');
+    el.textContent=i===-1?'TIME':i%16===0?`${i/16+1}.1`:i%4===0?String((i%16)/4+1):'·';
+    ruler.append(el);
+  }
+  const hits=new Map(part.hits.map(h=>[`${h.voice}:${h.step}`,h]));
+  cells=KIT.map((voice,r)=>{
+    const line=row(), label=document.createElement('span'), pad=document.createElement('button');
+    label.setAttribute('role','rowheader');
+    label.className='label';
+    pad.type='button';pad.className='drum-pad';pad.dataset.drumPad=voice.id;pad.textContent=voice.label;
+    pad.setAttribute('aria-label',`Hear ${voice.label}`);
+    label.append(pad);line.append(label);
+    return Array.from({length:steps},(_,step)=>{
+      const cell=document.createElement('button'),hit=hits.get(`${voice.id}:${step}`);
+      cell.type='button';
+      cell.className='cell drum-cell'+(step%16===0?' line':'');
+      cell.dataset.drumRow=r;cell.dataset.drumStep=step;
+      if(hit)cell.dataset.level=hit.level;
+      cell.toggleAttribute('data-playhead',playing===step);
+      cell.setAttribute('role','gridcell');
+      cell.setAttribute('aria-label',`${voice.label}, bar ${Math.floor(step/16)+1}, step ${step%16+1}, ${hit?.level??'empty'}`);
+      cell.textContent=hit?({accent:'●',hit:'•',ghost:'◌'}[hit.level]):'–';
+      line.append(cell);
+      return cell;
+    });
+  });
+  grid.replaceChildren(frag);
+  $('drum-seed').disabled=Boolean(part.hits.length);
+  $('drum-clear').disabled=!part.hits.length;
+  showDrumCursor(focus,false);
+}
+
+function showDrumCursor(focus=false,scroll=focus) {
+  for(const [r,row] of cells.entries()) for(const [step,cell] of row.entries()){
+    const active=drumCursor.row===r&&drumCursor.step===step;
+    cell.tabIndex=active?0:-1;
+    cell.setAttribute('aria-selected',String(active));
+    cell.toggleAttribute('data-caret',active);
+  }
+  const cell=cells[drumCursor.row][drumCursor.step];
+  if(focus)cell.focus({preventScroll:true});
+  if(scroll)cell.scrollIntoView({block:'nearest',inline:'nearest'});
+  $('location').textContent=`${KIT[drumCursor.row].label} · BAR ${Math.floor(drumCursor.step/16)+1} · ${drumCursor.step%16+1}/16`;
+}
+
+function drumTrigger(row,step,level) {
+  drumCursor={row,step};
+  const voice=KIT[row],part=drums();
+  const prior=part.hits.find(h=>h.voice===voice.id&&h.step===step);
+  const next=prior?.level===level?null:level;
+  if(!prior&&!next)return;
+  commitSession({drums:editDrums(part,{voice:voice.id,step,level:next})});
+  showDrumCursor(true,false);
+  if(next)sound.auditionDrum(voice.id,next).catch(report);
+  message(next?`${voice.label} · ${next}`:`${voice.label} hit removed.`);
 }
 
 function pointFor(target) {
@@ -293,6 +378,7 @@ function pointFor(target) {
 }
 
 grid.addEventListener('pointerdown',e=>{
+  if(state.track==='drums')return;
   ignoreClick=false;
   drag=null;
   if(e.pointerType!=='mouse'||e.button!==0||e.shiftKey||e.ctrlKey||e.metaKey) return;
@@ -322,11 +408,36 @@ function endDrag(e) {
 document.addEventListener('pointerup',endDrag);
 document.addEventListener('pointercancel',endDrag);
 grid.addEventListener('click',e=>{
+  if(state.track==='drums'){
+    const pad=e.target.closest('[data-drum-pad]');
+    if(pad){sound.auditionDrum(pad.dataset.drumPad,$('drum-level').value).catch(report);return;}
+    const cell=e.target.closest('[data-drum-step]');
+    if(cell)drumTrigger(Number(cell.dataset.drumRow),Number(cell.dataset.drumStep),
+      e.shiftKey?'ghost':$('drum-level').value);
+    return;
+  }
   if(ignoreClick && e.detail!==0) {ignoreClick=false;return;}
   const point=pointFor(e.target);
   if(point) select(point,{extend:e.shiftKey||$('extend').checked,toggle:e.ctrlKey||e.metaKey});
 });
 grid.addEventListener('keydown',e=>{
+  if(state.track==='drums'){
+    const cell=e.target.closest('[data-drum-step]');
+    if(!cell||e.ctrlKey||e.metaKey||e.altKey)return;
+    const row=Number(cell.dataset.drumRow),step=Number(cell.dataset.drumStep);
+    const directions={ArrowLeft:[row,step-1],ArrowRight:[row,step+1],
+      ArrowUp:[row-1,step],ArrowDown:[row+1,step]};
+    if(Object.hasOwn(directions,e.key)){
+      const [r,s]=directions[e.key];e.preventDefault();
+      drumCursor={row:Math.max(0,Math.min(KIT.length-1,r)),
+        step:Math.max(0,Math.min(drums().bars*DRUM_STEPS-1,s))};
+      showDrumCursor(true);
+    } else if(['Delete','Backspace','1','2','3'].includes(e.key)){
+      e.preventDefault();
+      if(!e.repeat)drumTrigger(row,step,({'1':'ghost','2':'hit','3':'accent'}[e.key]??null));
+    }
+    return;
+  }
   const {key}=e, step=here.step,string=here.string,max=state.tab.bars*8-1;
   if(e.altKey) return;
   if(e.ctrlKey||e.metaKey) {
@@ -381,11 +492,24 @@ on('undo',()=>history());
 on('redo',()=>history(true));
 on('track-lead',()=>switchTrack('lead'));
 on('track-answer',()=>switchTrack('answer'));
+on('track-drums',()=>switchTrack('drums'));
+on('drum-seed',()=>{
+  if(commitSession({drums:seedDrums(drums())}))
+    message('Séance beat loaded. Press Play; Undo removes the beat.');
+});
+on('drum-clear',()=>{
+  if(commitSession({drums:{...drums(),hits:[]}}))
+    message('Drum hits cleared. Undo brings them back.');
+});
 on('blank',()=>{finish();resetSelection();commitSession({lead:{...blankTab(instrument()),
-  tuning:[...state.lead.tuning]},answer:null,track:'lead',name:'Untitled tab'});message('Blank tab ready.');});
-on('demo',()=>{finish();resetSelection();commitSession({lead:demoTab(instrument()),answer:null,
+  tuning:[...state.lead.tuning]},answer:null,drums:null,track:'lead',name:'Untitled tab'});message('Blank tab ready.');});
+on('demo',()=>{finish();resetSelection();commitSession({lead:demoTab(instrument()),answer:null,drums:null,
   track:'lead',name:instrument()==='ukulele'?'Uke demo':'Demo riff'});message('Demo riff loaded.');});
-on('bar',()=>{finish();commit(normalizeTab({...state.tab,bars:state.tab.bars+1}));});
+on('bar',()=>{
+  finish();
+  if(state.track==='drums')commitSession({drums:normalizeDrums({...drums(),bars:drums().bars+1})});
+  else commit(normalizeTab({...state.tab,bars:state.tab.bars+1}));
+});
 on('tempo',()=>{
   const value=$('tempo').valueAsNumber;finish();
   try{commitSession({lead:normalizeTab({...state.lead,tempoBpm:value}),
@@ -424,7 +548,7 @@ async function replayReply() {
   const proposal=reply;
   const performance=hearAnswer(state.lead,proposal);
   playOffset=proposal.start;
-  await sound.play({...performance,events:performance.events.map(e=>({...e,channel:e.channel+6}))},()=>false);
+  await sound.play({...performance,events:performance.events.map(e=>({...e,channel:answerChannel(e.channel)}))},()=>false);
   if(reply===proposal) message(`Hearing the reply in bars ${proposal.start/8+1}–${proposal.start/8+2}. Not in your tab yet.`);
 }
 on('answer',async ()=>{
@@ -458,11 +582,11 @@ on('play',async ()=>{
   finish();
   const scope=$('solo').checked?state.track:'both';
   const performance=resolveSession(state,scope);
-  if(!performance.events.length){message('Put a fret in the grid before playing.');return;}
+  if(!performance.events.length){message('Add a note or drum hit before playing.');return;}
   playOffset=0;
   await sound.play(performance,()=>$('loop').checked);
-  message(scope==='both'?(state.answer?'Playing both tracks.':'Playing Original.'):
-    `Playing ${state.track==='lead'?'Original':'Answer'} only.`);
+  message(scope==='both'?(state.drums?'Playing all tracks.':state.answer?'Playing both tracks.':'Playing Original.'):
+    `Playing ${({lead:'Original',answer:'Answer',drums:'Haunted Drums'})[scope]} only.`);
 });
 on('stop',()=>{sound.stop();message('Stopped.');});
 
@@ -496,7 +620,7 @@ on('file',async e=>{
   finish();
   switchInstrument(session.lead.instrument??'guitar');
   resetSelection();
-  commitSession({...session,track:'lead',name:file.name.replace(/(?:\.tab)?\.json$/i,'')||'Opened tab'});
+  commitSession({...session,drums:session.drums??null,track:'lead',name:file.name.replace(/(?:\.tab)?\.json$/i,'')||'Opened tab'});
   message('Tab opened.');
 },'change');
 paint();

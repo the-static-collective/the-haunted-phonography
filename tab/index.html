@@ -27,23 +27,31 @@
       <label class="control">Instrument <select id="instrument" aria-label="Instrument">
         <option value="guitar">Guitar</option><option value="ukulele">Ukulele</option>
       </select></label>
-      <label class="control">Tuning <select id="tuning" aria-label="Tuning">
+      <label class="control" id="tuning-control">Tuning <select id="tuning" aria-label="Tuning">
         <option value="standard">Standard</option><option value="dropD">Drop D</option><option value="dadgad">DADGAD</option>
         <option value="cgcegc">CGCEGC</option><option value="cgcegd">CGCEGD</option><option value="cgcgce">CGCGCE</option>
         <option value="custom" disabled>From file</option>
       </select></label>
-      <label class="loop" title="Rewrite the tab to keep the same sounding notes. Turn off to keep the fret numbers instead."><input id="keep-pitches" type="checkbox" checked> Keep pitches</label>
+      <label class="loop" id="keep-pitch-control" title="Rewrite the tab to keep the same sounding notes. Turn off to keep the fret numbers instead."><input id="keep-pitches" type="checkbox" checked> Keep pitches</label>
     </div>
     <div class="tools track-tools" role="group" aria-label="Tracks">
       <button id="track-lead" type="button" aria-pressed="true">1 · Original</button>
       <button id="track-answer" type="button" aria-pressed="false">2 · Answer</button>
+      <button id="track-drums" type="button" aria-pressed="false">3 · Haunted Drums</button>
       <span id="track-summary"></span>
     </div>
     <div class="strip"><span id="score-name">DEMO RIFF</span><span id="location">STRING 1 · BAR 1</span></div>
-    <div class="scroll" aria-label="Scrollable guitar tab">
+    <div class="scroll" aria-label="Scrollable music grid">
       <div id="grid" role="grid" aria-multiselectable="true" aria-label="Guitar tablature"></div>
     </div>
-    <div class="tools edit">
+    <div id="drum-tools" class="tools edit" hidden>
+      <label class="control">Hit <select id="drum-level">
+        <option value="hit">Normal</option><option value="ghost">Ghost</option><option value="accent">Accent</option>
+      </select></label>
+      <button id="drum-seed" type="button">Load Séance beat</button>
+      <button id="drum-clear" type="button">Clear drum hits</button>
+    </div>
+    <div id="fret-tools" class="tools edit">
       <label class="control">Length <select id="length">
         <option value="1">⅛ note</option><option value="2">¼ note</option>
         <option value="3">3 eighths</option><option value="4">½ note</option>
@@ -51,17 +59,19 @@
         <option value="7">7 eighths</option><option value="8">Whole note</option>
       </select></label>
       <form id="entry"><label class="control">Fret <input id="fret" type="number" inputmode="numeric" min="0" max="24" required placeholder="0–24"></label><button type="submit">Set</button></form>
+    </div>
+    <div class="tools edit actions">
       <button id="undo" type="button">Undo</button>
       <button id="redo" type="button">Redo</button>
       <button id="bar" type="button">+ Bar</button>
     </div>
-    <div class="tools selection" aria-label="Selection tools">
+    <div id="tab-selection" class="tools selection" aria-label="Selection tools">
       <label class="loop"><input id="extend" type="checkbox"> Select range</label>
       <button id="copy" type="button">Copy</button>
       <button id="paste" type="button">Paste</button>
       <button id="delete" type="button">Clear</button>
     </div>
-    <div class="tools answer-tools" aria-label="Answer controls">
+    <div id="tab-answer" class="tools answer-tools" aria-label="Answer controls">
       <button id="answer" class="outline" type="button" aria-controls="reply-actions" aria-expanded="false">Answer</button>
       <span id="reply-actions" class="tools" hidden>
         <button id="hear-reply" type="button">Hear reply</button>
@@ -69,13 +79,14 @@
         <button id="discard-reply" type="button">Discard</button>
       </span>
     </div>
-    <p class="hint">Select with <kbd>Shift</kbd> + arrows or click, or drag across cells. <kbd>Ctrl/⌘</kbd> + click picks individual cells.</p>
-    <p class="hint">On the grid: <kbd>0–24</kbd> fret <b>·</b> <kbd>↑ ↓ ← →</kbd> move <b>·</b> <kbd>Space</kbd> next step <b>·</b> <kbd>Backspace</kbd> erase</p>
+    <p class="hint tab-hint">Select with <kbd>Shift</kbd> + arrows or click, or drag across cells. <kbd>Ctrl/⌘</kbd> + click picks individual cells.</p>
+    <p class="hint tab-hint">On the grid: <kbd>0–24</kbd> fret <b>·</b> <kbd>↑ ↓ ← →</kbd> move <b>·</b> <kbd>Space</kbd> next step <b>·</b> <kbd>Backspace</kbd> erase</p>
+    <p id="drum-hint" class="hint" hidden>Tap a drum name to hear it. Tap cells to place or remove hits. <kbd>Shift</kbd> + click adds a quiet ghost hit. <kbd>1</kbd> ghost · <kbd>2</kbd> normal · <kbd>3</kbd> accent. One cell is a sixteenth note.</p>
     <p id="status" role="status"></p>
   </section>
   <footer class="tools">
-    <button id="blank" type="button" title="Start over on both tracks">New tab</button>
-    <button id="demo" type="button" title="Replace both tracks with the demo">Load demo</button>
+    <button id="blank" type="button" title="Start over on all tracks">New tab</button>
+    <button id="demo" type="button" title="Replace all tracks with the demo">Load demo</button>
     <label class="file button">Open tab <input id="file" aria-label="Open tab file" type="file" accept=".json,application/json"></label>
     <button id="save" type="button">Save tab</button>
     <button id="midi" class="outline" type="button">Export MIDI</button>

@@ -27,8 +27,8 @@ notes in the same column on different strings play together.
   changes, and play or loop the result.
 - **Save tab** keeps the editable version. **Open tab** reads that file
   back. Work is in memory until you save. **Export MIDI** produces SMF
-  Type 0 for an original-only tab, or Type 1 with two named tracks once
-  you've edited or kept notes on Answer. **Save receipt** records the
+  Type 0 for an original-only tab, or Type 1 with named tracks once you
+  add Answer or Haunted Drums. **Save receipt** records the
   tab, performance and MIDI hashes.
 
 ## Let a riff answer back
@@ -58,6 +58,28 @@ A two-track save reopens both parts in this version. Older tab files
 open on Original; any previously kept notes stay where you wrote them.
 The MIDI export names the tracks Original and Answer and gives them
 separate channels, so a unison on one track can't cut off the other.
+
+## Haunted Drums
+
+Open **3 · Haunted Drums**. Click **Load Séance beat**, then **Play**.
+It's a two-bar pattern with a low kick, a noise snare, closed hat, falling
+Grave Tom and an inharmonic Séance Bell with a little echo. The kit is
+synthesized locally; it does not download or load samples.
+
+- Tap a drum name to hear it without changing the song. Tap a grid cell
+  to place or remove a hit. Drum cells are sixteenths, twice as fine as
+  the tab. **+ Bar** extends the drum part without changing the riffs.
+- The **Hit** menu sets the strength. On a focused cell, **1** toggles
+  a ghost hit, **2** a normal hit, **3** an accent. **Shift** + click
+  toggles a ghost hit. Arrow keys move; **Delete** removes a hit.
+- **Only this track** solos the drums. Otherwise all parts share the same
+  tempo and play together. **Clear drum hits** doesn't touch the riffs,
+  and one Undo restores the drum part. Loading the beat only works on
+  an empty drum grid.
+- **Save tab** keeps your hits and strengths. MIDI carries **Haunted Drums**
+  as its own track on General MIDI percussion channel 10. A DAW can play
+  or replace those drum hits, but the browser's custom synth sounds do
+  not travel with a MIDI file. Answer uses melodic channels only.
 
 ## Ukulele
 
@@ -143,7 +165,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-006.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-007.html /path/to/esbuild
 npm test
 ```
 

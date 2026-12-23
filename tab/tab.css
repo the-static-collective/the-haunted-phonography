@@ -64,3 +64,11 @@ footer.tools{margin-top:16px}
 .track-tools{padding:0 14px 10px}
 .track-tools button[aria-pressed=true]{background:#384834;color:#f1f4dc;border-color:#a5b87c}
 .track-tools span{font:11px var(--mono);color:var(--soft)}
+
+.actions{padding-top:0}
+#grid[data-drums] .row{grid-template-columns:96px repeat(var(--steps),minmax(32px,1fr))}
+.drum-pad{font:600 11px var(--mono);min-height:34px;padding:0 4px;border-radius:0;border-block:0;text-align:center}
+.drum-pad:hover{background:#393043}
+.drum-cell[data-level=hit]:not([data-playhead]){background:#443153;color:#f0d8ff}
+.drum-cell[data-level=ghost]:not([data-playhead]){background:#302738;color:#d4addd}
+.drum-cell[data-level=accent]:not([data-playhead]){background:#754566;color:#fff2db}

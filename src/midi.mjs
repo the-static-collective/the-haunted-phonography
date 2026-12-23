@@ -110,12 +110,21 @@ export function encodeMidiBytes(performance) {
 }
 
 // Synchronous musical tracks share a clock; only track 1 writes tempo.
-export function encodeMidiDuet(lead, answer) {
-  const mpqn = validatePerformance(lead);
-  validatePerformance(answer);
-  if (lead.ppq!==answer.ppq || lead.tempoBpm!==answer.tempoBpm)
-    fail('INVALID_PERFORMANCE', 'MIDI tracks must share the same clock');
-  return concat([midiHeader(lead.ppq,1,2),trackBytes(lead,mpqn,'Original'),trackBytes(answer,null,'Answer')]);
+export function encodeMidiTracks(parts) {
+  if(!Array.isArray(parts)||parts.length<2||parts.length>0xffff)
+    fail('INVALID_PERFORMANCE','Multitrack MIDI requires at least two tracks');
+  const clock=parts[0].performance;
+  const tracks=parts.map(({performance,name},i)=>{
+    const mpqn=validatePerformance(performance);
+    if(performance.ppq!==clock.ppq || performance.tempoBpm!==clock.tempoBpm)
+      fail('INVALID_PERFORMANCE', 'MIDI tracks must share the same clock');
+    return trackBytes(performance,i===0?mpqn:null,name);
+  });
+  return concat([midiHeader(clock.ppq,1,tracks.length),...tracks]);
+}
+
+export function encodeMidiDuet(lead,answer) {
+  return encodeMidiTracks([{name:'Original',performance:lead},{name:'Answer',performance:answer}]);
 }
 
 // Preserve the original Node API (including its Buffer return type).
