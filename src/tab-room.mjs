@@ -37,6 +37,7 @@ export async function addRoomTake(room,link) {
 export function compareRoom(room) {
   if(room.takes.length!==2)fail('Bring back two independent takes first.');
   const base=score(room.base.score),[a,b]=room.takes.map(t=>score(t.score));
+  if(base.extra||a.extra||b.extra)fail('Extra instrument arrangements use full song files; two-take reunion cannot merge them yet.');
   if(!same(setup(base),setup(a))||!same(setup(base),setup(b)))
     fail('The takes use different tuning, instrument or tempo. Hear each separately; reunion needs the original setup.');
   return ROOM_TRACKS.map(key=>{

@@ -2,7 +2,7 @@ import {BUILTIN_CARTRIDGES,blankInstrument,normalizeInstrument,normalizeCartridg
   instrumentJson,instrumentMidi,instrumentReceipt,translateInstrument,noteName} from '../src/instrument-foundry.mjs';
 import {hashTabBytes,MAX_BARS,STEPS_PER_BAR} from '../src/tab.mjs';
 
-export function initFoundry({play,audition,stop,download}){
+export function initFoundry({play,audition,stop,download,attachExtra}){
   const $=id=>document.getElementById(id);
   const registry=new Map(BUILTIN_CARTRIDGES.map(c=>[c.id,c]));
   const drafts=new Map();
@@ -112,5 +112,7 @@ export function initFoundry({play,audition,stop,download}){
     const id='custom-'+(await hashTabBytes(new TextEncoder().encode(JSON.stringify({name,positions})))).slice(0,16);
     const c=addCartridge(makeCartridge(id,name,positions));switchTo(c);msg('New cartridge ready. Save cartridge to reuse elsewhere.');
   });
+  action('foundry-attach',()=>{attachExtra(current);msg('Attached this instrument score to the main song. Editing here is a draft until you attach again.');});
   menu();paint(true);
+  return {loadScore:adoptScore};
 }

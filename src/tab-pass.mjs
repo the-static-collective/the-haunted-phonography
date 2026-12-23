@@ -42,7 +42,8 @@ function readKit(value) {
 export function riffFragment(value,{mode,name,parent=null}) {
   const m=modes.indexOf(mode);
   if(m<0||!validParent(parent))throw malformed();
-  const {lead,answer,drums}=normalizeSession(sessionFile(value));
+  const {lead,answer,drums,extra}=normalizeSession(sessionFile(value));
+  if(extra||[lead,answer].some(t=>t?.notes.some(n=>n.origin==='accepted-midi')))throw new RangeError('This song contains extra or imported notation. Save tab and share the complete file instead of a compact link.');
   const packet=[m,parent,title(name),lead.instrument==='ukulele'?1:0,lead.tempoBpm,lead.tuning,
     pitchPart(lead),answer?pitchPart(answer):null,drums?[drums.bars,drums.hits.map(h=>
       [h.step,KIT.findIndex(v=>v.id===h.voice),levels.indexOf(h.level)])]:null];

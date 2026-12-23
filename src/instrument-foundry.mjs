@@ -52,9 +52,9 @@ export function normalizeInstrument(v){
     fail('Invalid monophonic instrument score.');
   const cartridge=normalizeCartridge(v.cartridge),ids=new Set(cartridge.positions.map(p=>p.id)),seen=new Set();
   const notes=v.notes.map(n=>{
-    if(!exact(n,['step','position','length'])||!isInt(n.step,0,v.bars*STEPS_PER_BAR-1)||seen.has(n.step)||
+    if(!(exact(n,['step','position','length'])||(exact(n,['step','position','length','origin','midiRef'])&&n.origin==='accepted-midi'&&/^sha256:[a-f0-9]{64}$/.test(n.midiRef)))||!isInt(n.step,0,v.bars*STEPS_PER_BAR-1)||seen.has(n.step)||
       !ids.has(n.position)||!isInt(n.length,1,8))fail('Invalid instrument note.');
-    seen.add(n.step);return {step:n.step,position:n.position,length:n.length};
+    seen.add(n.step);return {step:n.step,position:n.position,length:n.length,...(n.origin==='accepted-midi'?{origin:n.origin,midiRef:n.midiRef}:{})};
   }).sort((a,b)=>a.step-b.step);
   return {schema:SCORE,cartridge,tempoBpm:v.tempoBpm,bars:v.bars,notes};
 }
@@ -70,7 +70,7 @@ export function resolveInstrument(value){
   const events=v.notes.map((n,i)=>{
     const p=pos.get(n.position),end=Math.min(n.step+n.length,v.notes[i+1]?.step??v.bars*STEPS_PER_BAR);
     return {tick:n.step*STEP,durationTicks:(end-n.step)*STEP,note:p.pitch,velocity:80,channel:0,
-      provenance:{kind:'authored-cartridge-position',cartridgeId:v.cartridge.id,position:n.position,label:p.label}};
+      provenance:{kind:n.origin??'authored-cartridge-position',cartridgeId:v.cartridge.id,position:n.position,label:p.label,...(n.midiRef?{midiRef:n.midiRef}:{})}};
   });
   return {schema:'haunted-phonograph/resolved-performance/v1',ppq:PPQ,tempoBpm:v.tempoBpm,endTick:v.bars*STEPS_PER_BAR*STEP,
     mutation:{law:'literal-cartridge-position/v1',stream:null,seed:null},events,retainedUncertaintyRefs:[]};

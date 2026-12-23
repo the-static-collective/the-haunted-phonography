@@ -168,7 +168,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-014.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-015.html /path/to/esbuild
 npm test
 ```
 
@@ -457,3 +457,63 @@ a fake microphone fed the same local WAV, captured a real browser
 recording, stopped all microphone tracks, saved the exact captured
 bytes and decoded them for MIDI. This confirms the browser pipeline,
 not microphone hardware quality or accuracy on human recordings.
+
+## 015: Universal Music Door
+
+Use **Open MIDI file**, or Record a Clip → Translate to MIDI → review
+the notes → **Send to Music Door**. This passes the actual native MIDI
+bytes, not an imagined tab or a new answer. The bounded SMF parser
+reads Type 0 and Type 1 metrical files, including running status,
+note-on/velocity-zero endings, tempo, and per-track/channel note lanes.
+Choose one lane to import. Constant-tempo MIDI is supported here;
+tempo maps, pitch bend, sustain and channel note-control effects,
+unpaired/ambiguous same-pitch overlaps, and GM percussion-as-melody
+are refused instead of silently flattening them. Note numbers and
+ticks are file evidence; device voices and other synth/controller
+effects are not interpreted. The raw MIDI remains available byte-for-byte.
+
+The selected lane is proposed as guitar (current tuning if guitar),
+ukulele (current tuning if uke), C Richter harmonica, kazoo, or bass.
+Guitar and uke use bounded deterministic string/fret placement that
+keeps simultaneous notes on distinct available strings. The cartridge
+editor is monophonic, so overlapping notes it cannot represent are
+refused. Alternate positions, original note numbers/velocities/ticks,
+explicit chosen grid tempo and the signed endpoint timing differences
+are in the notation receipt. The source must fit the existing
+16-bar/eighth-note grid and maximum duration per note. Quantization
+is an explicit review step: the interface shows the worst endpoint
+movement and whether timing was exact. Editor playback uses its
+normal fixed velocity 80, not the original performance dynamics.
+No sounding pitch is silently transposed. Positions are suggested
+rather than observed fingering; the adopted notes carry the source
+MIDI SHA-256 as ancestry, not a guarantee against later human edits.
+
+**Open editable notation** adopts the proposed Original guitar/uke
+(Undo restores the previous Original), or opens the cartridge score
+in Instrument Foundry. **Add as extra song track** attaches that
+cartridge score to the main song without erasing the guitar, Answer
+or drums, and opens a Foundry draft for further editing. Attach the
+draft again to replace that extra track explicitly. One extra
+monophonic instrument is supported, on MIDI channel 16 (zero-based
+15), isolated from the existing melodic and GM drum channels.
+Its tempo must match the main song; use editor tempo or choose
+the desired shared tempo before importing. Editing tempo in the
+main editor updates the extra instrument's shared clock. Play all,
+Save tab, Export MIDI, Song Grove, and the Stage package all preserve
+the extra track. Use the Extra instrument button to reopen its draft.
+The added v3 full-song JSON is backward compatible with reading
+old v1/v2 files; compact links cannot yet encode extra instruments
+or imported-position provenance, and explicitly ask for the complete
+song file instead of dropping it. The two-take room's extra-track
+merge is not yet supported.
+
+Browser specimen: recorded synthetic bass-range WAV (E2, G2, A2) →
+reviewed MIDI 40/43/45 → bass instrument positions → attached to the
+guitar song. Guitar editing and native Answer remained available,
+Séance drums covered the extended song, full multi-track MIDI and
+song JSON reopened cold with the bass part intact. Exported Stage
+ZIP with the drummer selected live retains backing guitar, Answer,
+and bass, plus private click. The original Static Live compiler and
+WAV preflight were exercised with the actual resulting files. This
+is audio-file conversion and local file exchange, not live microphone
+pitch streaming, arbitrary DAW automation or publication.

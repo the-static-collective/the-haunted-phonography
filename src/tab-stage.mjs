@@ -15,8 +15,10 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const STAGE_PARTS=[
   {key:'lead',label:'Original',role:'Original player',capability:'original.live'},
   {key:'answer',label:'Answer',role:'Answer player',capability:'answer.live'},
-  {key:'drums',label:'Haunted Drums',role:'Drummer',capability:'drums.live'}
+  {key:'drums',label:'Haunted Drums',role:'Drummer',capability:'drums.live'},
+  {key:'extra',label:'Extra instrument',role:'Extra instrument player',capability:'extra.live'}
 ];
+export function stageParts(session){return STAGE_PARTS.map(p=>p.key==='extra'&&session.extra?{...p,label:session.extra.cartridge.name,role:session.extra.cartridge.name+' player'}:p);}
 const title=s=>typeof s==='string'?s.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,96)||'Untitled riff':'Untitled riff';
 const fail=s=>{throw new Error(s);};
 
@@ -45,7 +47,7 @@ export async function planStage(source,liveRoles=[]) {
     if(!verified.reunion||!same(verified.reunion.score,sessionFile(session))||!same(verified.reunion.receipt,receipt))
       fail('Stage source does not match the kept reunion.');
   }
-  const parts=STAGE_PARTS.map(part=>({...part,performance:resolveSession(session,part.key)}))
+  const parts=stageParts(session).map(part=>({...part,performance:resolveSession(session,part.key)}))
     .filter(part=>part.performance.events.length);
   if(!Array.isArray(liveRoles)||new Set(liveRoles).size!==liveRoles.length||
     liveRoles.some(key=>!parts.some(p=>p.key===key)))fail('Choose players only for tracks that contain music.');

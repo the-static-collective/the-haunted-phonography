@@ -3,7 +3,7 @@ import {transcribeClip,reviewTranscription} from '../src/clip-transcription.mjs'
 import {encodeMidiBytes} from '../src/midi.mjs';
 import {hashTabBytes} from '../src/tab.mjs';
 
-export function initClipDoor({play,stop,download}){
+export function initClipDoor({play,stop,download,sendMidi}){
   const $=id=>document.getElementById(id);
   let clip=null,recorder=null,stream=null,previewUrl=null,busy=false,recording=false,result=null,timer=null;
   let started=0,chunks=[],chunkBytes=0,recordingError=null;
@@ -17,7 +17,7 @@ export function initClipDoor({play,stop,download}){
     $('clip-clear').disabled=busy||recording||!clip;
     for(const id of ['clip-preserve','clip-original','clip-translate'])$(id).disabled=busy||!clip;
     const hasNotes=Boolean(result?.proposals?.length);
-    for(const id of ['clip-hear-midi','clip-midi','clip-midi-receipt'])$(id).disabled=busy||!hasNotes;
+    for(const id of ['clip-hear-midi','clip-midi','clip-midi-receipt','clip-to-door'])$(id).disabled=busy||!hasNotes;
     $('clip-review').hidden=!result;
   };
   const on=(id,fn,type='click')=>$(id).addEventListener(type,async e=>{
@@ -162,6 +162,11 @@ export function initClipDoor({play,stop,download}){
   on('clip-hear-midi',async()=>{
     const r=reviewed();if(!r.performance.events.length)throw Error('No included MIDI notes.');
     player.pause();await play(r.performance);msg('Hearing the reviewed MIDI proposal.');
+  });
+  on('clip-to-door',async()=>{
+    const r=reviewed();if(!r.performance.events.length)throw Error('No included MIDI notes.');
+    await sendMidi(encodeMidiBytes(r.performance),'Reviewed clip melody',{clipSha256:clip.receipt.sha256});
+    msg('Reviewed MIDI sent to the Music Door. Original clip unchanged.');
   });
   on('clip-midi',()=>{
     const r=reviewed();if(!r.performance.events.length)throw Error('No included MIDI notes.');

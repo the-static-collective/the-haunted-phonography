@@ -6,7 +6,9 @@ import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-r
 import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {draftRing,hearRing,keepRing} from '../src/tab-ring.mjs';
 import {createRoom,roomInvitation,addRoomTake,compareRoom,proposeReunion,keepReunion,openRoom,roomJson} from '../src/tab-room.mjs';
-import {stageSource,planStage,makeStagePackage,STAGE_PARTS} from '../src/tab-stage.mjs';
+import {stageSource,planStage,makeStagePackage,stageParts} from '../src/tab-stage.mjs';
+import {initMusicDoor} from './music-door-ui.mjs';
+import {normalizeInstrument} from '../src/instrument-foundry.mjs';
 import {initClipDoor} from './clip-ui.mjs';
 import {initBandmate} from './bandmate-ui.mjs';
 import {initSongGrove} from './grove-ui.mjs';
@@ -25,11 +27,11 @@ const tuningLabels={
 };
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const pitchName=n=>names[n%12]+(Math.floor(n/12)-1);
-const state={lead:demoTab(),answer:null,drums:null,track:'lead',name:'Demo riff',
+const state={lead:demoTab(),answer:null,drums:null,extra:null,track:'lead',name:'Demo riff',
   get tab(){return this.track==='lead'?this.lead:this.answer??blankAnswer(this.lead);}};
 const answerTab=()=>state.answer??blankAnswer(state.lead);
 const drums=()=>state.drums??{bars:state.lead.bars,hits:[]};
-const musicBars=({lead,answer}=state)=>Math.max(lead.bars,answer?.bars??0);
+const musicBars=({lead,answer,extra}=state)=>Math.max(lead.bars,answer?.bars??0,extra?.bars??0);
 let drumCursor={row:0,step:0};
 const drafts=new Map();
 const shareBase=document.querySelector('meta[name=riff-share-base]').content||
@@ -61,8 +63,8 @@ function clearReply() {
 }
 
 function snapshot() {
-  const {lead,answer,drums,track,name}=state;
-  return {lead,answer,drums,track,name};
+  const {lead,answer,drums,extra,track,name}=state;
+  return {lead,answer,drums,extra,track,name};
 }
 function commitSession(changes) {
   if(locked)return false;
@@ -227,10 +229,10 @@ function switchInstrument(kind) {
   clearReply();
   drafts.set(instrument(),{...snapshot(),prior,next,clipboard});
   const draft=drafts.get(kind)??{
-    lead:demoTab(kind),answer:null,drums:null,track:'lead',name:kind==='ukulele'?'Uke demo':'Demo riff',prior:[],next:[],clipboard:[]
+    lead:demoTab(kind),answer:null,drums:null,extra:null,track:'lead',name:kind==='ukulele'?'Uke demo':'Demo riff',prior:[],next:[],clipboard:[]
   };
-  const {lead,answer,drums,track,name}=draft;
-  Object.assign(state,{lead,answer,drums,track,name});
+  const {lead,answer,drums,extra,track,name}=draft;
+  Object.assign(state,{lead,answer,drums,extra:extra??null,track,name});
   clearRiffOutput();
   ({prior,next,clipboard}=draft);
   resetSelection();
@@ -253,7 +255,7 @@ function paint() {
   for(const id of ['lead','answer','drums']) $('track-'+id).setAttribute('aria-pressed',String(id===state.track));
   for(const id of ['fret-tools','tab-selection','tab-answer','tuning-control','keep-pitch-control'])
     $(id).hidden=drumView||locked;
-  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions','rehearsal','stage','foundry','bandmate','song-grove','clip-door'])
+  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions','rehearsal','stage','foundry','bandmate','song-grove','clip-door','music-door'])
     $(id).hidden=locked;
   grid.inert=locked;
   for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView||locked;
@@ -261,7 +263,9 @@ function paint() {
   $('answer').disabled=$('ring').disabled=state.track!=='lead';
   $('ring-variation').disabled=state.track!=='lead';
   $('track-summary').textContent=reply?(reply.kind==='ring'?'RING preview · not saved':'Answer preview · not saved'):
-    `${state.lead.notes.length} original · ${state.answer?.notes.length??0} answer · ${drums().hits.length} drum hits`;
+    `${state.lead.notes.length} original · ${state.answer?.notes.length??0} answer · ${drums().hits.length} drum hits${state.extra?' · '+state.extra.notes.length+' extra ('+state.extra.cartridge.name+')':''}`;
+  $('track-extra').hidden=!state.extra;
+  $('remove-extra').hidden=locked||!state.extra;
   $('drum-fill').hidden=locked||!canFillDrums(state.drums,musicBars());
   $('reply-actions').hidden=!reply;
   $('ring-trace').hidden=!lastRingReceipt;
@@ -537,8 +541,8 @@ on('drum-clear',()=>{
     message('Drum hits cleared. Undo brings them back.');
 });
 on('blank',()=>{finish();resetSelection();commitSession({lead:{...blankTab(instrument()),
-  tuning:[...state.lead.tuning]},answer:null,drums:null,track:'lead',name:'Untitled tab'});message('Blank tab ready.');});
-on('demo',()=>{finish();resetSelection();commitSession({lead:demoTab(instrument()),answer:null,drums:null,
+  tuning:[...state.lead.tuning]},answer:null,drums:null,extra:null,track:'lead',name:'Untitled tab'});message('Blank tab ready.');});
+on('demo',()=>{finish();resetSelection();commitSession({lead:demoTab(instrument()),answer:null,drums:null,extra:null,
   track:'lead',name:instrument()==='ukulele'?'Uke demo':'Demo riff'});message('Demo riff loaded.');});
 on('bar',()=>{
   finish();
@@ -548,7 +552,7 @@ on('bar',()=>{
 on('tempo',()=>{
   const value=$('tempo').valueAsNumber;finish();
   try{commitSession({lead:normalizeTab({...state.lead,tempoBpm:value}),
-    answer:state.answer?normalizeTab({...state.answer,tempoBpm:value}):null});}
+    answer:state.answer?normalizeTab({...state.answer,tempoBpm:value}):null,extra:state.extra?normalizeInstrument({...state.extra,tempoBpm:value}):null});}
   catch(e){$('tempo').value=state.tab.tempoBpm;throw e;}
 },'change');
 on('length',()=>{
@@ -650,7 +654,7 @@ on('play',async ()=>{
   if(!performance.events.length){message('Add a note or drum hit before playing.');return;}
   playOffset=0;
   await sound.play(performance,()=>$('loop').checked);
-  message(scope==='both'?(state.drums?'Playing all tracks.':state.answer?'Playing both tracks.':'Playing Original.'):
+  message(scope==='both'?(state.drums||state.extra?'Playing all tracks.':state.answer?'Playing both tracks.':'Playing Original.'):
     `Playing ${({lead:'Original',answer:'Answer',drums:'Haunted Drums'})[scope]} only.`);
 });
 on('stop',()=>{sound.stop();message('Stopped.');});
@@ -689,7 +693,7 @@ on('file',async e=>{
   finish();
   switchInstrument(session.lead.instrument??'guitar');
   resetSelection();
-  commitSession({...session,drums:session.drums??null,track:'lead',name:file.name.replace(/(?:\.tab)?\.json$/i,'')||'Opened tab'});
+  commitSession({...session,drums:session.drums??null,extra:session.extra??null,track:'lead',name:file.name.replace(/(?:\.tab)?\.json$/i,'')||'Opened tab'});
   $('riff-name').value=state.name;
   message('Tab opened.');
 },'change');
@@ -705,7 +709,7 @@ function presentRiff() {
   try {
     incoming=readRiff(location.hash);
     const session=incoming.session;
-    Object.assign(state,{...session,drums:session.drums??null,track:'lead',name:incoming.name});
+    Object.assign(state,{...session,drums:session.drums??null,extra:session.extra??null,track:'lead',name:incoming.name});
     baseSong=sessionJson(session);
     locked=true;
     $('riff-incoming').hidden=false;
@@ -817,7 +821,7 @@ async function hearRoom(file,label){
 function editRoomCopy(file,label){
   finish();
   const s=normalizeSession(file);
-  resetSelection();commitSession({...s,drums:s.drums??null,track:'lead',name:label});
+  resetSelection();commitSession({...s,drums:s.drums??null,extra:s.extra??null,track:'lead',name:label});
   incoming=null;baseSong=null;$('riff-incoming').hidden=true;
   $('make-turn-link').textContent='Make turn link';$('riff-name').value=label;
   roomMessage('Editing a copy. Room history is unchanged; Undo restores the earlier editor.');
@@ -932,7 +936,7 @@ const stageAction=fn=>async()=>{
 };
 function showStagePlan(){
   const live=stageRoles();
-  const parts=STAGE_PARTS.filter(p=>resolveSession(normalizeSession(stage.score),p.key).events.length);
+  const session=normalizeSession(stage.score),parts=stageParts(session).filter(p=>resolveSession(session,p.key).events.length);
   const backing=parts.filter(p=>!live.includes(p.key)).map(p=>p.label);
   $('stage-plan').textContent='Backing: '+(backing.join(' + ')||'none (all live)')+' · Private click only in the click WAV.';
 }
@@ -942,7 +946,7 @@ async function selectStage(session,name,sourceRoom=null){
   stage=candidate;
   $('stage').open=true;$('stage-active').hidden=false;
   $('stage-source').textContent='Frozen for this export: '+stage.name+' · '+stage.receipt.tabSha256.slice(0,12);
-  $('stage-players').replaceChildren(...STAGE_PARTS.filter(p=>resolveSession(normalizeSession(stage.score),p.key).events.length).map(p=>{
+  $('stage-players').replaceChildren(...stageParts(normalizeSession(stage.score)).filter(p=>resolveSession(normalizeSession(stage.score),p.key).events.length).map(p=>{
     const label=document.createElement('label'),input=document.createElement('input');
     input.type='checkbox';input.value=p.key;
     input.addEventListener('change',()=>{showStagePlan();stageMessage('Selection changed. Export prepares a fresh package.');});
@@ -981,11 +985,32 @@ window.addEventListener('hashchange',()=>{
   $('riff-new-address').hidden=false;
 });
 const sidePlay=async p=>{sound.stop();roomAudition=true;await sound.play(p,()=>false);};
-initFoundry({play:sidePlay,audition:p=>sound.audition(p),stop:()=>sound.stop(),download});
+function attachExtra(s){
+  finish();s=normalizeInstrument(s);
+  if(s.tempoBpm!==state.lead.tempoBpm)throw Error('Extra instrument tempo must match editor tempo ('+state.lead.tempoBpm+' BPM). Set the Foundry or Music Door tempo first.');
+  commitSession({extra:s});
+  message('Extra instrument attached. Play now includes it; Undo restores previous song.');
+}
+const foundry=initFoundry({play:sidePlay,audition:p=>sound.audition(p),stop:()=>sound.stop(),download,attachExtra});
+on('track-extra',()=>{if(state.extra){foundry.loadScore(state.extra);$('foundry').open=true;$('foundry').scrollIntoView({block:'start'});}});
+on('remove-extra',()=>{if(commitSession({extra:null}))message('Extra instrument removed. Undo restores it.');});
+const musicDoor=initMusicDoor({play:sidePlay,stop:()=>sound.stop(),download,
+  getSong:()=>{finish();return snapshot();},
+  adoptFoundry:s=>{foundry.loadScore(s);$('foundry').open=true;$('foundry').scrollIntoView({block:'start'});},
+  attachExtra,
+  adoptTab:s=>{
+    finish();s=normalizeTab(s);
+    if((state.answer&&(state.answer.instrument!==s.instrument||state.answer.tempoBpm!==s.tempoBpm||JSON.stringify(state.answer.tuning)!==JSON.stringify(s.tuning)))||
+       (state.extra&&state.extra.tempoBpm!==s.tempoBpm))
+       throw Error('The proposed Original conflicts with the existing Answer or extra track setup. Use the same tempo/tuning or start a new song.');
+    resetSelection();commitSession({lead:s,track:'lead'});
+    message('MIDI notation adopted as Original. Undo restores the previous part.');
+  }
+});
 initBandmate({play:sidePlay,stop:()=>sound.stop(),download});
-initClipDoor({play:sidePlay,stop:()=>sound.stop(),download});
+initClipDoor({play:sidePlay,stop:()=>sound.stop(),download,sendMidi:musicDoor.load});
 initSongGrove({play:sidePlay,stop:()=>sound.stop(),download,snapshot:()=>{finish();return snapshot();},
-  edit:(s,name)=>{finish();resetSelection();commitSession({...s,drums:s.drums??null,track:'lead',name});
+  edit:(s,name)=>{finish();resetSelection();commitSession({...s,drums:s.drums??null,extra:s.extra??null,track:'lead',name});
     incoming=null;baseSong=null;$('riff-incoming').hidden=true;$('make-turn-link').textContent='Make turn link';$('riff-name').value=name;}});
 
 presentRiff();

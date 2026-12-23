@@ -49,6 +49,7 @@
       <button id="track-lead" type="button" aria-pressed="true">1 · Original</button>
       <button id="track-answer" type="button" aria-pressed="false">2 · Answer</button>
       <button id="track-drums" type="button" aria-pressed="false">3 · Haunted Drums</button>
+      <button id="track-extra" type="button" hidden>4 · Extra instrument</button><button id="remove-extra" type="button" hidden>Remove extra</button>
       <button id="drum-fill" class="outline" type="button" hidden>Fill drums to end</button>
       <span id="track-summary"></span>
     </div>
@@ -147,7 +148,7 @@
     <div class="tools"><button id="foundry-rest" type="button">Rest / erase</button><button id="foundry-undo" type="button">Undo</button><button id="foundry-add-bar" type="button">+ Bar</button><button id="foundry-clear" type="button">Clear draft</button></div>
     <label class="control">Positions <select id="foundry-group"></select></label>
     <div id="foundry-palette" class="foundry-palette" aria-label="Instrument positions"></div>
-    <div class="tools"><button id="foundry-play" class="primary" type="button">Play instrument</button><button id="foundry-stop" type="button">Stop instrument</button><button id="foundry-midi" type="button">Export instrument MIDI</button><button id="foundry-save" type="button">Save instrument score</button><button id="foundry-receipt" type="button">Save instrument receipt</button></div>
+    <div class="tools"><button id="foundry-play" class="primary" type="button">Play instrument</button><button id="foundry-stop" type="button">Stop instrument</button><button id="foundry-midi" type="button">Export instrument MIDI</button><button id="foundry-save" type="button">Save instrument score</button><button id="foundry-attach" class="outline" type="button">Add / replace extra song track</button><button id="foundry-receipt" type="button">Save instrument receipt</button></div>
     <div class="tools"><label class="control">Translate to <select id="foundry-target"></select></label><button id="foundry-translate" type="button">Propose notation</button><button id="foundry-apply" type="button" hidden>Use notation</button></div>
     <p id="foundry-proposal"></p>
     <div class="tools"><label class="file button">Open instrument or cartridge <input id="foundry-open" aria-label="Open instrument or cartridge" type="file" accept=".json,application/json"></label><button id="foundry-cart-save" type="button">Save cartridge</button></div>
@@ -220,6 +221,31 @@
     </div>
     <p id="stage-feedback" role="status"></p>
   </details>
+  <details id="music-door" class="riff-panel" aria-label="Universal Music Door">
+    <summary>Universal Music Door · MIDI to editable notation</summary>
+    <p>Open MIDI or send a reviewed clip here. Choose one note lane and the instrument that should play it.</p>
+    <label class="file button">Open MIDI file <input id="door-open" aria-label="Open MIDI file" accept=".mid,.midi,audio/midi" type="file"></label>
+    <div id="door-active" hidden>
+      <p id="door-source"></p>
+      <div class="tools">
+        <label class="control">Lane <select id="door-lane"></select></label>
+        <label class="control">Notation <select id="door-target"><option value="guitar">Guitar</option><option value="ukulele">Ukulele</option><option value="bass-eadg">Bass</option><option value="harp-c-richter">C harmonica</option><option value="kazoo-pitch">Kazoo</option></select></label>
+        <label class="control">Grid tempo <input id="door-tempo" type="number" min="35" max="300"></label>
+        <button id="door-use-tempo" type="button">Use editor tempo</button><button id="door-file-tempo" type="button">Use file tempo</button>
+      </div>
+      <button id="door-propose" class="primary" type="button">Propose editable notation</button>
+      <p id="door-report"></p>
+      <div id="door-review" class="tools" hidden>
+        <button id="door-hear" type="button">Hear notation proposal</button>
+        <button id="door-apply" class="primary" type="button">Open editable notation</button>
+        <button id="door-attach" type="button" hidden>Add as extra song track</button>
+        <button id="door-receipt" type="button">Save notation receipt</button>
+      </div>
+      <button id="door-save-original" type="button">Save source MIDI unchanged</button>
+    </div>
+    <p id="door-status" role="status"></p>
+    <p class="hint">Pitches are read from MIDI; fingerings are proposals. This editor uses eighth-note steps at a chosen tempo. Timing changes are shown before adoption. Type 0/1 with constant tempo; no pitch bends, sustain, GM percussion translation or tempo maps. Save the full song file for extra instruments.</p>
+  </details>
   <details id="clip-door" class="riff-panel" aria-label="Record a Clip">
     <summary>Record a Clip · preserve or translate</summary>
     <p>Record once, then keep the actual sound or turn a single-note melody into a MIDI proposal. Both are yours.</p>
@@ -234,7 +260,7 @@
       <div id="clip-review" hidden>
         <p id="clip-diagnostics"></p>
         <div id="clip-proposals" aria-label="MIDI note review"></div>
-        <div class="tools"><button id="clip-hear-midi" type="button">Hear MIDI proposal</button><button id="clip-midi" class="primary" type="button">Export reviewed MIDI</button><button id="clip-midi-receipt" type="button">Save MIDI receipt</button></div>
+        <div class="tools"><button id="clip-hear-midi" type="button">Hear MIDI proposal</button><button id="clip-midi" class="primary" type="button">Export reviewed MIDI</button><button id="clip-to-door" type="button">Send to Music Door</button><button id="clip-midi-receipt" type="button">Save MIDI receipt</button></div>
       </div>
       <button id="clip-clear" type="button">Discard local clip / start another</button>
     </div>

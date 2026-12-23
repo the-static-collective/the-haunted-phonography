@@ -124,3 +124,7 @@ footer.tools{margin-top:16px}
 .clip-proposal label{margin:0;display:inline-flex;align-items:center;gap:4px}
 #clip-proposals{max-height:320px;overflow-y:auto}
 #clip-status{color:var(--lime)}
+
+#music-door summary{cursor:pointer;font-family:Georgia,serif;font-size:1.35rem;color:var(--lime)}
+#door-status{color:var(--lime)}
+#door-lane,#door-target{max-width:min(66vw,260px)}

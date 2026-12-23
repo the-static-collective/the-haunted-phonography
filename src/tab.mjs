@@ -65,17 +65,21 @@ export function normalizeTab(value) {
         throw new TypeError('A kept RING note needs its trace reference.');
       origin={origin:row.origin,ringRef:row.ringRef};
     }
+    if(row.origin==='accepted-midi'){
+      if(typeof row.midiRef!=='string'||!/^sha256:[a-f0-9]{64}$/.test(row.midiRef))throw new TypeError('Kept MIDI note needs its source hash.');
+      origin={origin:row.origin,midiRef:row.midiRef};
+    }
     return {step,string,fret,length,...origin};
   }).sort((a,b)=>a.step-b.step || a.string-b.string);
   return {schema:SCHEMA,...(instrument==='ukulele'?{instrument}:{}),tempoBpm,bars,tuning,notes};
 }
 
 export function editTab(value, change) {
-  const {step,string,fret,length,origin,ringRef}=change;
+  const {step,string,fret,length,origin,ringRef,midiRef}=change;
   requireRange(step,0,value.bars*STEPS_PER_BAR-1,'step');
   requireRange(string,0,value.tuning.length-1,'string');
   const notes=value.notes.filter(n=>n.step!==step || n.string!==string);
-  if (fret!==null) notes.push({step,string,fret,length,origin,ringRef});
+  if (fret!==null) notes.push({step,string,fret,length,origin,ringRef,midiRef});
   return normalizeTab({...value,notes});
 }
 
@@ -103,7 +107,7 @@ export function resolveTab(value) {
     const note=pitchAt(tab,n.string,n.fret);
     return {
       tick:n.step*STEP,durationTicks:(end-n.step)*STEP,note,velocity:n.origin==='accepted-ring'?88:80,channel:n.string,
-      provenance:{kind:n.origin??'authored-fingering',string:n.string,fret:n.fret,openPitch:tab.tuning[n.string],...(n.ringRef?{ringRef:n.ringRef}:{})}
+      provenance:{kind:n.origin??'authored-fingering',string:n.string,fret:n.fret,openPitch:tab.tuning[n.string],...(n.ringRef?{ringRef:n.ringRef}:{}),...(n.midiRef?{midiRef:n.midiRef}:{})}
     };
   }).reverse();
   return {
@@ -130,14 +134,14 @@ export function retab(value, tuning) {
     if(!candidates.length) {
       throw new RangeError(`Can't keep pitch ${e.note} in bar ${Math.floor(step/STEPS_PER_BAR)+1} (step ${step%STEPS_PER_BAR+1}) within frets 0–${MAX_FRET}. Tab unchanged.`);
     }
-    return {step,length,candidates,origin:e.provenance.kind,ringRef:e.provenance.ringRef};
+    return {step,length,candidates,origin:e.provenance.kind,ringRef:e.provenance.ringRef,midiRef:e.provenance.midiRef};
   }).sort((a,b)=>a.step-b.step || a.candidates.length-b.candidates.length);
 
   const failed=new Set(), busy=Array(target.tuning.length).fill(0), out=[];
   let work=0;
   function assign(i) {
     if(i===input.length) return true;
-    const {step,length,candidates,origin,ringRef}=input[i];
+    const {step,length,candidates,origin,ringRef,midiRef}=input[i];
     const key=i+'|'+busy.map(end=>end>step?end:0).join(',');
     if(failed.has(key)) return false;
     if(++work>50000) {
@@ -147,7 +151,7 @@ export function retab(value, tuning) {
       const previous=busy[p.string];
       if(previous>step) continue;
       busy[p.string]=step+length;
-      out.push({step,length,...p,origin,ringRef});
+      out.push({step,length,...p,origin,ringRef,midiRef});
       if(assign(i+1)) return true;
       out.pop();
       busy[p.string]=previous;

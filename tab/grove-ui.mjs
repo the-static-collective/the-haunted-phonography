@@ -13,7 +13,7 @@ export function initSongGrove({snapshot,play,edit,stop,download}){
   function showSelected(){
     const n=selected();if(!n)return;
     const parent=grove.nodes.find(p=>p.id===n.parent),s=normalizeSession(n.score);
-    $('grove-detail').textContent=(parent?'From '+parent.name:'Root arrangement')+' · '+s.lead.notes.length+' original · '+(s.answer?.notes.length??0)+' answer · '+(s.drums?.hits.length??0)+' hits · '+s.lead.tempoBpm+' BPM';
+    $('grove-detail').textContent=(parent?'From '+parent.name:'Root arrangement')+' · '+s.lead.notes.length+' original · '+(s.answer?.notes.length??0)+' answer · '+(s.drums?.hits.length??0)+' hits'+(s.extra?' · '+s.extra.notes.length+' extra':'')+' · '+s.lead.tempoBpm+' BPM';
     $('grove-invite').value='';
     $('grove-name').value=n.name+' variation';
   }
