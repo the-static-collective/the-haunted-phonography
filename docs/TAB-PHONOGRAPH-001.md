@@ -168,7 +168,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-012.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-013.html /path/to/esbuild
 npm test
 ```
 
@@ -329,3 +329,79 @@ backing adds the unchanged drum stem; all-live has silence; no click
 is mixed into backing. Tests reject altered source, receipt, room
 history, and unsupported player roles. This is file readiness, not a
 hardware soundcheck.
+
+## 013: three new carpcraters
+
+### Instrument Foundry
+
+The separate Foundry surface is a single-voice eighth-note editor.
+Choose a human-readable position (harmonica hole/blow/draw/bend, kazoo
+hummed pitch, bass string/fret) and advance through the timeline.
+The declarative cartridge maps each position to MIDI 0–127; there are
+no executable cartridge fields. Add a new instrument with a name and
+one `label,MIDI pitch` line per position, or open a bounded JSON
+cartridge. Save instrument scores and their cartridges independently,
+plus the actual MIDI or a receipt. Preview is the same guide synth as
+the tab editor, not instrument-specific samples.
+
+The C Richter preset follows the standard
+[HOHNER diatonic tuning chart](https://hohner.de/fileadmin/documents/instruments/harmonicas/2025_tuning_chart.pdf)
+and includes conventional discrete semitone bends between the reed
+pitches; it does not attempt microtonal bend contours or overblows.
+Kazoo's C4–C6 is a convenient editable guide range, not a physical
+limitation; the bass preset is standard EADG, one note at a time.
+This is not MIDI hardware input yet.
+
+**Propose notation** translates a melody to a different cartridge
+without changing pitch, duration or rhythm. When several positions
+make the same pitch, the first cartridge position is an explicit
+proposal with alternatives shown. A missing position refuses rather
+than transposes. **Use notation** adopts the translated copy; the
+original instrument draft remains separate. Browser proof: C harp
+4 blow / 4 draw → kazoo C5 / D5, byte-identical MIDI.
+
+### Haunted Bandmate
+
+Choose a short, local 44.1 kHz 16-bit PCM WAV and ask for a response.
+Both mono and stereo are supported; mono is duplicated into canonical
+stereo without changing its samples and both hashes are recorded.
+The original Field Answer program measures signal contour and
+generates a bounded musical proposal. It does not transcribe pitches,
+listen to a live microphone, or infer what instrument was played.
+Hear the same resolved proposal through the editor's guide synth;
+export its native audition WAV, actual MIDI, or receipt.
+
+Node and browser now run the same Field Answer generator core and
+the existing HAUNT capsule validation/identity rules. The prior native
+result, receipt and rendered WAV/MIDI hashes are unchanged. **Keep as
+memory** creates a content-addressed HAUNT influence-only invitation,
+not a claim that the response is source evidence. Save/open that
+capsule to influence the next proposal's seed. It changes the path
+without asserting that the system learned the source melody. Proof:
+on the same 4.8-second synthetic backing recording, seed variation 1
+returned pitches 53,51,53,51; after retaining the capsule and repeating
+it returned 55,57,59,61, with unchanged source evidence. Nothing is
+uploaded. This is an isolated musical answer, not automatic insertion
+into a tab score or microphone capture.
+
+### Song Grove
+
+Plant the current tab score as a root. Select any existing arrangement,
+Hear it, or Edit a copy. **Grow child from current editor** freezes the
+current editor under the explicitly selected parent. Re-select a parent
+to grow parallel siblings. The arrangement ID hashes the parent, label
+and musical score ID separately, so equal musical contents can be
+meaningful in different lineages. A returning Pass the Riff fragment
+can grow a child only when its declared parent score hash matches the
+selected arrangement. No authenticated sender is claimed.
+
+Save the bounded (64-node) family as JSON; cold open rechecks source
+hashes, identities and topology. Every stored score can be heard or
+edited as a copy. This slice preserves alternate existing tab
+arrangements, not a new meter engine or arbitrary automatic merge.
+No backend, publication, or live participant presence.
+
+Browser round trip: build and translate a harp melody, create custom
+bells, feed a WAV to native Field Answer, Keep and repeat its HAUNT
+memory, then grow two different branches from one root and cold-open
+one sibling. Verified offline on four surfaces, no network.

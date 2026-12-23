@@ -247,3 +247,34 @@ export function reclassifyClaim(claim, authority) {
 export function canonicalStringify(value) {
   return canonicalJson(value);
 }
+
+export function realizationFromHash({ sourceClaim, value, resolver, sourceClaimHash }) {
+  if(typeof sourceClaimHash!=='string'||!/^sha256:[a-f0-9]{64}$/.test(sourceClaimHash))fail('INVALID_PROVENANCE','realization source digest must be SHA-256');
+  try {
+    validateClaim(sourceClaim);
+  } catch (error) {
+    fail('REALIZATION_SOURCE_INVALID', `realization source claim is invalid: ${error.message}`);
+  }
+
+  const normalizedResolver = normalizeJson(resolver, '$.resolver');
+  requireVersionedIdentity(normalizedResolver, 'resolver');
+
+  const normalizedValue = normalizeJson(value, '$.value');
+  if (isUnknown(normalizedValue)) {
+    fail('INVALID_PROVENANCE', 'realization value must be concrete');
+  }
+
+  const isDirectEvidence = sourceClaim.authority === 'evidence'
+    && canonicalJson(sourceClaim.value) === canonicalJson(normalizedValue);
+
+  const record = {
+    schema: 'haunted-phonograph/realization-provenance/v1',
+    sourceClaimHash: sourceClaimHash,
+    sourceAuthority: sourceClaim.authority,
+    selectionAuthority: isDirectEvidence ? 'direct-evidence' : 'proposal-choice',
+    value: normalizedValue,
+    resolver: normalizedResolver,
+  };
+
+  return deepFreeze(record);
+}

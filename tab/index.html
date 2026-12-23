@@ -134,6 +134,32 @@
     <p id="riff-feedback" role="status"></p>
     <p id="riff-privacy">Anyone with a link can hear that snapshot. Links contain the notes, can be forwarded, and can't be recalled. The app does not upload the song.</p>
   </section>
+  <details id="foundry" class="riff-panel" aria-label="Instrument Foundry">
+    <summary>Instrument Foundry · harmonica, kazoo, bass</summary>
+    <p>Pick a position, and the note appears at the current step. Pitch and timing are shared by playback and MIDI.</p>
+    <div class="tools">
+      <label class="control">Instrument <select id="foundry-instrument" aria-label="Foundry instrument"></select></label>
+      <label class="control">Tempo <input id="foundry-tempo" aria-label="Foundry tempo" type="number" min="35" max="300"></label>
+      <label class="control">Length <select id="foundry-length"><option value="1">⅛</option><option value="2">¼</option><option value="3">3 eighths</option><option value="4">½</option><option value="5">5 eighths</option><option value="6">6 eighths</option><option value="7">7 eighths</option><option value="8">Whole</option></select></label>
+    </div>
+    <p id="foundry-count" class="eyebrow"></p>
+    <div id="foundry-steps" class="foundry-steps" aria-label="Instrument timeline"></div>
+    <div class="tools"><button id="foundry-rest" type="button">Rest / erase</button><button id="foundry-undo" type="button">Undo</button><button id="foundry-add-bar" type="button">+ Bar</button><button id="foundry-clear" type="button">Clear draft</button></div>
+    <label class="control">Positions <select id="foundry-group"></select></label>
+    <div id="foundry-palette" class="foundry-palette" aria-label="Instrument positions"></div>
+    <div class="tools"><button id="foundry-play" class="primary" type="button">Play instrument</button><button id="foundry-stop" type="button">Stop instrument</button><button id="foundry-midi" type="button">Export instrument MIDI</button><button id="foundry-save" type="button">Save instrument score</button><button id="foundry-receipt" type="button">Save instrument receipt</button></div>
+    <div class="tools"><label class="control">Translate to <select id="foundry-target"></select></label><button id="foundry-translate" type="button">Propose notation</button><button id="foundry-apply" type="button" hidden>Use notation</button></div>
+    <p id="foundry-proposal"></p>
+    <div class="tools"><label class="file button">Open instrument or cartridge <input id="foundry-open" aria-label="Open instrument or cartridge" type="file" accept=".json,application/json"></label><button id="foundry-cart-save" type="button">Save cartridge</button></div>
+    <details><summary>Make your own instrument</summary>
+      <label for="foundry-custom-name">Name</label><input id="foundry-custom-name" maxlength="64" placeholder="My bells">
+      <label for="foundry-custom-positions">One position per line: label,MIDI pitch (0–127)</label>
+      <textarea id="foundry-custom-positions" rows="5" placeholder="Low bell,60&#10;High bell,72"></textarea>
+      <button id="foundry-create" type="button">Make cartridge</button>
+    </details>
+    <p id="foundry-status" role="status"></p>
+    <p class="hint">Single-note melodies; standard C Richter blow/draw and common semitone bends, kazoo pitch guide, bass string/fret positions. Playback is a guide synth, not a sampled instrument. Cartridges are data, not executable code.</p>
+  </details>
   <details id="rehearsal" class="riff-panel" aria-label="Rehearsal Room">
     <summary>Rehearsal Room · co-write a riff</summary>
     <p>Send the same starting riff to two people. Hear their separate takes, then keep a new version without erasing either.</p>
@@ -193,6 +219,41 @@
       <p class="hint">The ZIP has real aligned WAV files, a separate private click, a cue sheet, individual stems and full-song MIDI. Route only the backing mix to the audience. Soundcheck before playing live.</p>
     </div>
     <p id="stage-feedback" role="status"></p>
+  </details>
+  <details id="bandmate" class="riff-panel" aria-label="Haunted Bandmate">
+    <summary>Haunted Bandmate · answer my recording</summary>
+    <p>Choose a recorded riff as a 44.1 kHz 16-bit PCM WAV (mono or stereo, short clip). Field Answer listens locally and proposes music in response.</p>
+    <label class="file button">Choose recorded WAV <input id="bandmate-audio" aria-label="Choose recorded WAV" type="file" accept=".wav,audio/wav"></label>
+    <p id="bandmate-source">No recording selected.</p>
+    <div class="tools">
+      <label class="control">Variation <input id="bandmate-variation" type="number" min="1" max="99" value="1"></label>
+      <button id="bandmate-build" class="primary" type="button">Ask the bandmate</button>
+      <button id="bandmate-hear" type="button">Hear answer</button>
+      <button id="bandmate-stop" type="button">Stop answer</button>
+      <button id="bandmate-keep" type="button">Keep as memory</button>
+    </div>
+    <div class="tools"><button id="bandmate-midi" type="button">Save answer MIDI</button><button id="bandmate-wav" type="button">Save answer WAV</button><button id="bandmate-receipt" type="button">Save proposal receipt</button></div>
+    <p id="bandmate-memory-label"></p>
+    <div class="tools"><button id="bandmate-memory-save" type="button">Save HAUNT memory</button><label class="file button">Open memory <input id="bandmate-memory-open" aria-label="Open memory" type="file" accept=".json,application/json"></label><button id="bandmate-memory-clear" type="button">Forget local memory</button></div>
+    <p id="bandmate-status" role="status"></p>
+    <p class="hint">Not audio transcription or a live microphone. Memory influences the next deterministic response seed; it never turns proposed notes into evidence about the original recording.</p>
+  </details>
+  <details id="song-grove" class="riff-panel" aria-label="Song Grove">
+    <summary>Song Grove · a family of arrangements</summary>
+    <p>Freeze a starting riff, then grow alternate arrangements without overwriting anything.</p>
+    <div class="tools"><button id="grove-start" type="button">Plant current riff</button><label class="file button">Open Song Grove <input id="grove-open" aria-label="Open Song Grove" type="file" accept=".json,application/json"></label></div>
+    <div id="grove-active" hidden>
+      <p id="grove-count" class="eyebrow"></p>
+      <label for="grove-node">Arrangement / parent</label><select id="grove-node"></select>
+      <p id="grove-detail"></p>
+      <div class="tools"><button id="grove-hear" type="button">Hear arrangement</button><button id="grove-stop" type="button">Stop arrangement</button><button id="grove-edit" type="button">Edit copy of arrangement</button></div>
+      <label for="grove-name">Name for a new child</label><input id="grove-name" maxlength="96">
+      <div class="tools"><button id="grove-grow" class="primary" type="button">Grow child from current editor</button><button id="grove-save" type="button">Save Song Grove</button></div>
+      <div class="tools riff-link-row"><input id="grove-invite" aria-label="Starting arrangement fragment" readonly><button id="grove-share" type="button">Copy arrangement turn</button></div>
+      <form id="grove-import"><label for="grove-return">Bring back a friend's turn from this parent</label><div class="tools riff-link-row"><input id="grove-return" maxlength="7712" required placeholder="Paste return link"><button type="submit">Add returned branch</button></div></form>
+    </div>
+    <p id="grove-status" role="status"></p>
+    <p class="hint">Local and portable, up to 64 arrangements. Save the grove file to preserve every branch. The links name a parent score, not an authenticated person.</p>
   </details>
   <p class="endnote">Files stay on this device. Save your tab to keep editing it later. MIDI keeps the notes, not the fret positions.</p>
 </main>

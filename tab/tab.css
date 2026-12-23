@@ -101,3 +101,15 @@ footer.tools{margin-top:16px}
 #stage-feedback{color:var(--lime)}
 #stage-players label{display:flex;gap:10px;align-items:center;margin:0;padding:10px;border:1px solid #485146;border-radius:8px}
 #stage-players input{accent-color:var(--lime)}
+
+#foundry summary{cursor:pointer;font-family:Georgia,serif;font-size:1.35rem;color:var(--lime)}
+.foundry-steps{display:flex;gap:4px;overflow-x:auto;padding:8px 0}
+.foundry-step{min-width:88px;white-space:nowrap}
+.foundry-step[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+.foundry-palette{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+#foundry-status{color:var(--lime)}
+#foundry textarea{width:100%;box-sizing:border-box;background:#161d17;color:var(--soft);border:1px solid #485146;padding:8px}
+
+#bandmate summary,#song-grove summary{cursor:pointer;font-family:Georgia,serif;font-size:1.35rem;color:var(--lime)}
+#bandmate-status,#grove-status{color:var(--lime)}
+#grove-node,#grove-name{max-width:100%;width:min(100%,380px)}
