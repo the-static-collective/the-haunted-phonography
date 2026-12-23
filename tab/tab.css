@@ -96,3 +96,8 @@ footer.tools{margin-top:16px}
 .room-take strong,.room-choice strong{flex:1;min-width:140px}
 #room-choices{display:grid;gap:6px;margin-bottom:10px}
 #room-feedback{color:var(--lime)}
+
+#stage summary{cursor:pointer;font-family:Georgia,serif;font-size:1.35rem;color:var(--lime)}
+#stage-feedback{color:var(--lime)}
+#stage-players label{display:flex;gap:10px;align-items:center;margin:0;padding:10px;border:1px solid #485146;border-radius:8px}
+#stage-players input{accent-color:var(--lime)}

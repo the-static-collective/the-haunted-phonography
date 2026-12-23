@@ -168,7 +168,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-011.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-012.html /path/to/esbuild
 npm test
 ```
 
@@ -275,3 +275,57 @@ cover divergent same-track choices, wrong parent, duplicates,
 incompatible setup, and altered room/witness/receipt. This is not yet
 an authenticated shared-room service; no backend or website publishing
 is required for the offline specimen.
+
+## Take it to the Stage 012
+
+For the current riff, open the Stage panel and choose **Use current
+editor riff**. For a room, Keep reunion and then **Take it to the Stage**.
+The source is a frozen, verified score. Check which players will be
+there; the native Static Live compiler turns the unstaffed roles into
+fallback stems, without rewriting the score or silently changing its
+receipt. The exported Stage ZIP is ordinary files, so it works offline.
+
+- `BACKING.wav` is the sample-by-sample sum of the selected fallback
+  stems only. When all players are present it is deliberately silent.
+- `CLICK-PRIVATE.wav` is a separate accented quarter-note click.
+  Start it together with backing at sample zero; no count-in. Route it
+  only to headphones/in-ears, not the audience.
+- `stems/` contains isolated parts for rehearsal and rearrangement.
+  Do not also play them on top of the combined backing mix.
+- `song.mid` and `tab.json` preserve the full kept score, including live
+  parts. The stage package does not contain private sibling takes; save
+  the Rehearsal Room separately to preserve its history.
+- `packet.json`, `configuration.json`, `projection.json`, `setlist.md`,
+  `routing.md`, and `START-HERE.txt` retain the stage plan and directions.
+- `crossing.json` records the real Tab receipt and room ancestry (when
+  applicable) plus the native projection hashes. `manifest.json` hashes
+  the exported bytes. The package is unsigned and locally rendered.
+
+Every WAV is aligned mono 44,100 Hz PCM16. The simple offline renderer
+uses resolved MIDI pitches/timing, synthetic plucks and percussion; it
+is not a sampled guitar/drum kit and does not exactly reproduce the
+editor's Web Audio timbre. Hear backing notes auditions the selected
+events in the editor synth, without click. MIDI does not carry that
+sound. Export neither connects equipment nor starts OBS, records, or
+publishes. Confirm sound levels and separate click routing on the rig.
+
+Source reuse: `src/vendor/static-live-compiler.mjs` and
+`src/vendor/static-live-stage-aids.mjs` are the **unchanged** pure modules
+from Static Live commit
+[38e67b2930cea09c3e01a05447a6e92a67c2468f](https://github.com/the-static-collective/static-live/tree/38e67b2930cea09c3e01a05447a6e92a67c2468f)
+(`src/compiler.js`, `src/render-stage-aids.js`). The new adapter verifies
+the actual Tab receipt instead of disguising it as the older canonical
+source-observation Phonograph receipt. Static Live's original
+`phonograph-intake.js` remains unchanged. Its existing CLI can compile
+the new packet and configuration directly.
+
+Proof: native Static Live CLI reproduced projection JSON and routing
+and setlist Markdown byte-for-byte from both exported configurations.
+The native Living Hymnal stage-audio checker (field-kit-002 pin
+`daf88b5658e6cd346dfcdef63222ec4d48affb08`) verified all enabled WAV files
+and separate click had 211,680 matching frames at 44,100 Hz. The staged
+drummer-present mix contains exactly the two pitched stems; full
+backing adds the unchanged drum stem; all-live has silence; no click
+is mixed into backing. Tests reject altered source, receipt, room
+history, and unsupported player roles. This is file readiness, not a
+hardware soundcheck.

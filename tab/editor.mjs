@@ -6,6 +6,7 @@ import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-r
 import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {draftRing,hearRing,keepRing} from '../src/tab-ring.mjs';
 import {createRoom,roomInvitation,addRoomTake,compareRoom,proposeReunion,keepReunion,openRoom,roomJson} from '../src/tab-room.mjs';
+import {stageSource,planStage,makeStagePackage,STAGE_PARTS} from '../src/tab-stage.mjs';
 import {createSound} from './audio.mjs';
 import {copyRiffText,extractRiffFragment,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
 import {DRUM_STEPS,KIT,canFillDrums,editDrums,fillDrums,normalizeDrums,seedDrums} from '../src/tab-drums.mjs';
@@ -248,7 +249,7 @@ function paint() {
   for(const id of ['lead','answer','drums']) $('track-'+id).setAttribute('aria-pressed',String(id===state.track));
   for(const id of ['fret-tools','tab-selection','tab-answer','tuning-control','keep-pitch-control'])
     $(id).hidden=drumView||locked;
-  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions','rehearsal'])
+  for(const id of ['tempo-control','instrument-control','file-tools','riff-sharing','working-actions','rehearsal','stage'])
     $(id).hidden=locked;
   grid.inert=locked;
   for(const hint of document.querySelectorAll('.tab-hint'))hint.hidden=drumView||locked;
@@ -839,7 +840,7 @@ function paintRoom(){
     row.append(name,count,hear,edit);return row;
   }));
   $('room-compare').hidden=room.takes.length!==2||Boolean(room.reunion);
-  $('room-hear-kept').hidden=$('room-edit-kept').hidden=!room.reunion;
+  $('room-hear-kept').hidden=$('room-edit-kept').hidden=$('room-stage').hidden=!room.reunion;
   $('room-choices').replaceChildren();
   if(room.takes.length!==2||room.reunion)return;
   try{
@@ -910,6 +911,61 @@ on('room-open',roomAction(async e=>{
   room=await openRoom(JSON.parse(await file.text()));
   paintRoom();roomMessage('Room restored and verified. The editor is unchanged.');
 }),'change');
+
+
+let stage=null,stageBusy=false;
+const stageMessage=text=>{$('stage-feedback').textContent=text;};
+const stageRoles=()=>[...$('stage-players').querySelectorAll('input:checked')].map(el=>el.value);
+const stageAction=fn=>async()=>{
+  if(stageBusy||locked)return;
+  stageBusy=true;
+  for(const id of ['stage-current','room-stage','stage-hear','stage-export'])$(id).disabled=true;
+  try{await fn();}catch(error){stageMessage(error.message??String(error));}
+  finally{
+    stageBusy=false;
+    for(const id of ['stage-current','room-stage','stage-hear','stage-export'])$(id).disabled=false;
+  }
+};
+function showStagePlan(){
+  const live=stageRoles();
+  const parts=STAGE_PARTS.filter(p=>resolveSession(normalizeSession(stage.score),p.key).events.length);
+  const backing=parts.filter(p=>!live.includes(p.key)).map(p=>p.label);
+  $('stage-plan').textContent='Backing: '+(backing.join(' + ')||'none (all live)')+' · Private click only in the click WAV.';
+}
+async function selectStage(session,name,sourceRoom=null){
+  finish();const candidate=await stageSource(session,name,sourceRoom);
+  if(!resolveSession(normalizeSession(candidate.score)).events.length)throw Error('Add some music before taking it to the stage.');
+  stage=candidate;
+  $('stage').open=true;$('stage-active').hidden=false;
+  $('stage-source').textContent='Frozen for this export: '+stage.name+' · '+stage.receipt.tabSha256.slice(0,12);
+  $('stage-players').replaceChildren(...STAGE_PARTS.filter(p=>resolveSession(normalizeSession(stage.score),p.key).events.length).map(p=>{
+    const label=document.createElement('label'),input=document.createElement('input');
+    input.type='checkbox';input.value=p.key;
+    input.addEventListener('change',()=>{showStagePlan();stageMessage('Selection changed. Export prepares a fresh package.');});
+    label.append(input,document.createTextNode(p.role+' is here'));return label;
+  }));
+  showStagePlan();stageMessage('Choose the live musicians, then download the backing package.');
+  $('stage').scrollIntoView({block:'start'});
+}
+on('stage-current',stageAction(()=>{finish();return selectStage(snapshot(),state.name);}));
+on('room-stage',stageAction(()=>selectStage(normalizeSession(room.reunion.score),room.name+' · Reunion',room)));
+on('stage-hear',stageAction(async()=>{
+  if(!stage)return;
+  const plan=await planStage(stage,stageRoles());
+  if(!plan.backing.events.length){stageMessage('All parts are live. The backing mix is silent.');return;}
+  sound.stop();roomAudition=true;
+  await sound.play(plan.backing,()=>false);
+  stageMessage('Hearing selected backing notes with the editor synth. No click in this preview.');
+}));
+on('stage-export',stageAction(async()=>{
+  if(!stage)return;
+  const selected=stageRoles();
+  stageMessage('Rendering aligned WAVs and making a stage ZIP…');
+  await new Promise(resolve=>setTimeout(resolve,20));
+  const product=await makeStagePackage(stage,selected);
+  download('phonograph-stage.zip',product.zip,'application/zip');
+  stageMessage('Stage ZIP ready. Extract it; BACKING.wav goes to the audience and CLICK-PRIVATE.wav to headphones.');
+}));
 
 const initialRiffHash=location.hash;
 window.addEventListener('hashchange',()=>{

@@ -170,11 +170,29 @@
       <div class="tools">
         <button id="room-hear-kept" type="button" hidden>Hear kept reunion</button>
         <button id="room-edit-kept" type="button" hidden>Edit copy of kept reunion</button>
+        <button id="room-stage" class="outline" type="button" hidden>Take it to the Stage</button>
         <button id="room-save" type="button">Save room &amp; history</button>
       </div>
     </div>
     <p id="room-feedback" role="status"></p>
     <p class="hint">This is a local room, not a live chat. Save its file to preserve the starting riff, both takes, and any kept reunion. Link ancestry does not verify a person's identity.</p>
+  </details>
+  <details id="stage" class="riff-panel" aria-label="Take it to the Stage">
+    <summary>Take it to the Stage · backing tracks</summary>
+    <p>Choose which players will be there. Leave the missing parts to the machine.</p>
+    <button id="stage-current" type="button">Use current editor riff</button>
+    <div id="stage-active" hidden>
+      <p id="stage-source"></p>
+      <h3>Who's playing tonight?</h3>
+      <div id="stage-players" class="room-takes"></div>
+      <p id="stage-plan"></p>
+      <div class="tools">
+        <button id="stage-hear" type="button">Hear backing notes</button>
+        <button id="stage-export" class="primary" type="button">Download stage ZIP</button>
+      </div>
+      <p class="hint">The ZIP has real aligned WAV files, a separate private click, a cue sheet, individual stems and full-song MIDI. Route only the backing mix to the audience. Soundcheck before playing live.</p>
+    </div>
+    <p id="stage-feedback" role="status"></p>
   </details>
   <p class="endnote">Files stay on this device. Save your tab to keep editing it later. MIDI keeps the notes, not the fret positions.</p>
 </main>
