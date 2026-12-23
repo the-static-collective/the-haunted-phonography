@@ -54,3 +54,9 @@ footer.tools{margin-top:16px}
 .cell{user-select:none}
 .cell[data-caret]:not([data-playhead]){box-shadow:inset 0 0 0 2px var(--lime)}
 .cell[aria-selected=true]:not([data-caret]):not([data-playhead]){box-shadow:inset 0 0 0 1px #779354}
+
+.answer-tools{padding:0 14px 10px}
+[hidden]{display:none!important}
+.reply-beat{color:#c6b6e5;background:#332c3c}
+.cell[data-ghost]:not([data-playhead]){opacity:1;color:#cbb9e6;background:#352c40;border-bottom:1px dashed #aa8ac8;font-style:italic}
+.cell[data-ghost][data-playhead]{opacity:1}

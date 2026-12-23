@@ -2,6 +2,7 @@ import {blankTab, demoTab, editTab, makeTabExport, MAX_BARS, normalizeTab, pitch
   resolveTab, retab, TUNING_PRESETS, UKULELE_TUNINGS, STEPS_PER_BAR} from '../src/tab.mjs';
 import {encodeMidiBytes} from '../src/midi.mjs';
 import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
+import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {createSound} from './audio.mjs';
 
 const $=id=>document.getElementById(id);
@@ -18,6 +19,7 @@ const state={tab:demoTab(),name:'Demo riff'};
 const drafts=new Map();
 let here={string:0,step:0}, prior=[], next=[], cells=[], playing=null, pending=null;
 let anchor=here, selected=[here], clipboard=[], drag=null, ignoreClick=false;
+let reply=null,playOffset=0;
 const message=s=>{$('status').textContent=s;};
 const report=e=>message(e instanceof Error?e.message:String(e));
 
@@ -29,14 +31,20 @@ function mark(step) {
   }
   playing=step;
 }
-const sound=createSound(mark,()=>message('Finished.'));
+const sound=createSound(step=>mark(step===null?null:step+playOffset),()=>message('Finished.'));
+
+function clearReply() {
+  sound.stop();
+  reply=null;
+  playOffset=0;
+}
 
 function snapshot() {return {tab:state.tab,name:state.name};}
 function commit(tab,name=state.name) {
   if (JSON.stringify(state.tab)===JSON.stringify(tab) && state.name===name) {showSelection();return false;}
   prior=[...prior.slice(-95),snapshot()];
   next=[];
-  sound.stop();
+  clearReply();
   Object.assign(state,{tab,name});
   paint();
   return true;
@@ -45,7 +53,7 @@ function history(redo=false) {
   finish();
   const [from,to]=redo?[next,prior]:[prior,next];
   if (!from.length) return;
-  sound.stop();
+  clearReply();
   to.push(snapshot());
   Object.assign(state,from.pop());
   paint();
@@ -178,7 +186,7 @@ function showTuning() {
 function switchInstrument(kind) {
   if(instrument()===kind) return;
   finish();
-  sound.stop();
+  clearReply();
   drafts.set(instrument(),{...snapshot(),prior,next,clipboard});
   const draft=drafts.get(kind)??{
     tab:demoTab(kind),name:kind==='ukulele'?'Uke demo':'Demo riff',prior:[],next:[],clipboard:[]
@@ -190,7 +198,9 @@ function switchInstrument(kind) {
   paint();
 }
 function paint() {
-  const tab=state.tab,steps=tab.bars*STEPS_PER_BAR;
+  const tab=state.tab,actualSteps=tab.bars*STEPS_PER_BAR,steps=(reply?.bars??tab.bars)*STEPS_PER_BAR;
+  $('reply-actions').hidden=!reply;
+  $('answer').setAttribute('aria-expanded',String(Boolean(reply)));
   const focused=grid.contains(document.activeElement);
   grid.style.setProperty('--steps',steps);
   grid.setAttribute('aria-colcount',steps+1);
@@ -211,31 +221,34 @@ function paint() {
   span('TIME','label',ruler,'columnheader');
   for(let i=0;i<steps;i++) {
     span(i%8===0?`${i/8+1}.1`:i%2===0?String((i%8)/2+1):'·',
-      'beat'+(i%8===0?' line':''),ruler,'columnheader');
+      'beat'+(i%8===0?' line':'')+(reply&&i>=reply.start&&i<reply.start+16?' reply-beat':''),ruler,'columnheader');
   }
   const notes=new Map(tab.notes.map(n=>[cellKey(n),n]));
+  const ghosts=new Map((reply?.notes??[]).map(n=>[cellKey(n),n]));
   cells=tab.tuning.map((open,string)=>{
     const stringRow=row();
     span(pitchName(open),'label',stringRow,'rowheader');
     return Array.from({length:steps},(_,step)=>{
       const element=document.createElement('button');
-      const n=notes.get(cellKey({step,string}));
+      const key=cellKey({step,string}),n=notes.get(key),ghost=ghosts.get(key);
       element.type='button'; element.tabIndex=-1;
       element.className='cell'+(step%8===0?' line':'');
       element.dataset.string=string;element.dataset.step=step;
       if (n) element.dataset.note='';
+      if(ghost) element.dataset.ghost='';
+      if(step>=actualSteps) element.disabled=true;
       if (playing===step) element.dataset.playhead='';
       element.setAttribute('role','gridcell');element.setAttribute('aria-selected','false');
-      element.setAttribute('aria-label',`String ${string+1}, ${pitchName(open)}, bar ${Math.floor(step/8)+1}, step ${step%8+1}, ${n?'fret '+n.fret:'empty'}`);
-      element.textContent=n?String(n.fret):'–';
+      element.setAttribute('aria-label',`String ${string+1}, ${pitchName(open)}, bar ${Math.floor(step/8)+1}, step ${step%8+1}, ${n?'fret '+n.fret:ghost?'proposed fret '+ghost.fret:'empty'}`);
+      element.textContent=n?String(n.fret):ghost?String(ghost.fret):'–';
       stringRow.append(element);
       return element;
     });
   });
   grid.replaceChildren(frag);
-  here={...here,step:Math.min(here.step,steps-1)};
-  anchor={...anchor,step:Math.min(anchor.step,steps-1)};
-  selected=selected.filter(c=>c.step<steps);
+  here={...here,step:Math.min(here.step,actualSteps-1)};
+  anchor={...anchor,step:Math.min(anchor.step,actualSteps-1)};
+  selected=selected.filter(c=>c.step<actualSteps);
   if(!selected.length) selected=[here];
   showSelection(focused,false);
   $('score-name').textContent=state.name;
@@ -247,7 +260,7 @@ function paint() {
 
 function pointFor(target) {
   const el=target?.closest('button[data-step]');
-  return el&&grid.contains(el)?{string:Number(el.dataset.string),step:Number(el.dataset.step)}:null;
+  return el&&!el.disabled&&grid.contains(el)?{string:Number(el.dataset.string),step:Number(el.dataset.step)}:null;
 }
 
 grid.addEventListener('pointerdown',e=>{
@@ -371,10 +384,44 @@ on('tuning',()=>{
     throw e;
   }
 },'change');
+async function replayReply() {
+  if(!reply) return;
+  const proposal=reply;
+  const performance=hearAnswer(state.tab,proposal);
+  playOffset=proposal.start;
+  await sound.play(performance,()=>false);
+  if(reply===proposal) message(`Hearing the reply in bars ${proposal.start/8+1}–${proposal.start/8+2}. Not in your tab yet.`);
+}
+on('answer',async ()=>{
+  finish();
+  const proposal=draftAnswer(state.tab,selected);
+  clearReply();
+  reply=proposal;
+  paint();
+  const first=proposal.notes[0];
+  cells[first.string][first.step].scrollIntoView({block:'nearest',inline:'nearest'});
+  await replayReply();
+});
+on('hear-reply',replayReply);
+on('keep-reply',()=>{
+  if(!reply)return;
+  const nextTab=keepAnswer(state.tab,reply);
+  const first=reply.notes[0];
+  commit(nextTab);
+  select({string:first.string,step:first.step});
+  message('Reply kept. One Undo takes it back out.');
+});
+on('discard-reply',()=>{
+  clearReply();
+  paint();
+  $('answer').focus({preventScroll:true});
+  message('Reply discarded. Your tab is unchanged.');
+});
 on('play',async ()=>{
   finish();
   const performance=resolveTab(state.tab);
   if(!performance.events.length){message('Put a fret in the grid before playing.');return;}
+  playOffset=0;
   await sound.play(performance,()=>$('loop').checked); message('Playing.');
 });
 on('stop',()=>{sound.stop();message('Stopped.');});

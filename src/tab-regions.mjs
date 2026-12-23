@@ -27,7 +27,7 @@ export function copyCells(value,cells) {
   const selected=picked(tab,cells);
   const start=Math.min(...cells.map(c=>c.step)),top=Math.min(...cells.map(c=>c.string));
   return tab.notes.filter(n=>selected.has(cellKey(n))).map(n=>({
-    step:n.step-start,string:n.string-top,fret:n.fret,length:n.length
+    ...n,step:n.step-start,string:n.string-top
   }));
 }
 

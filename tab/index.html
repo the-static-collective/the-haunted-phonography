@@ -55,6 +55,14 @@
       <button id="paste" type="button">Paste</button>
       <button id="delete" type="button">Clear</button>
     </div>
+    <div class="tools answer-tools" aria-label="Answer controls">
+      <button id="answer" class="outline" type="button" aria-controls="reply-actions" aria-expanded="false">Answer</button>
+      <span id="reply-actions" class="tools" hidden>
+        <button id="hear-reply" type="button">Hear reply</button>
+        <button id="keep-reply" type="button">Keep</button>
+        <button id="discard-reply" type="button">Discard</button>
+      </span>
+    </div>
     <p class="hint">Select with <kbd>Shift</kbd> + arrows or click, or drag across cells. <kbd>Ctrl/⌘</kbd> + click picks individual cells.</p>
     <p class="hint">On the grid: <kbd>0–24</kbd> fret <b>·</b> <kbd>↑ ↓ ← →</kbd> move <b>·</b> <kbd>Space</kbd> next step <b>·</b> <kbd>Backspace</kbd> erase</p>
     <p id="status" role="status"></p>

@@ -30,6 +30,24 @@ notes in the same column on different strings play together.
   SMF Type 0 engine. **Save receipt** records the tab, performance and
   MIDI hashes for this version.
 
+## Let a riff answer back
+
+Select a lick of up to two bars, with at least two note starts, and press
+**Answer**. For a quick try, load the guitar demo and select its first bar
+across all six strings. On ukulele, select the four strings instead.
+
+A two-bar reply appears in faint ink in the first two empty bars after
+the selection; the editor can stage extra bars up to the usual 16-bar
+limit. It echoes your timing and changes the top note at the ending.
+It's a small deterministic variation, not a claim to know the key or a
+real player's intent. A new reply never replaces anything in your tab.
+
+**Hear reply** plays just the proposed bars. Regular **Play**, **Save tab**,
+the receipt and **Export MIDI** ignore the ghost. **Keep** adds it as one
+undoable edit and tags its notes as an accepted answer. **Discard** leaves
+the written score untouched. Editing the score or changing instruments
+clears a pending answer. Nothing leaves the page.
+
 ## Ukulele
 
 Choose **Instrument → Ukulele** for a four-string grid and a short
@@ -104,8 +122,8 @@ pipeline is unchanged.
 
 When going the other direction, a MIDI pitch may have multiple possible
 fingerings. The core can list them, but it doesn't pick one or offer a
-MIDI-import screen. TabIt/TBT import, ghost notes, riffs that answer back,
-articulations and multiple guitar tracks are outside this release. No
+MIDI-import screen. TabIt/TBT import, freeform ghost editing, articulations and multiple
+guitar tracks are outside this release. No
 legacy installer is needed.
 
 ## Build the offline copy
