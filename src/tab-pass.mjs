@@ -76,3 +76,11 @@ export function extractRiffFragment(input) {
   readRiff(fragment);
   return fragment;
 }
+
+// Try the synchronous user-gesture path for hosts/frames that restrict
+// navigator.clipboard. False and exceptions are never reported as copied.
+export async function copyRiffText(value,{copySelection,writeText}) {
+  try { if(copySelection?.())return true; } catch {}
+  try { if(writeText){await writeText(value);return true;} } catch {}
+  return false;
+}

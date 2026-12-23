@@ -62,7 +62,7 @@ separate channels, so a unison on one track can't cut off the other.
 ## Haunted Drums
 
 Open **3 · Haunted Drums**. Click **Load Séance beat**, then **Play**.
-It's a two-bar pattern with a low kick, a noise snare, closed hat, falling
+It's a repeating two-bar pattern with a low kick, a noise snare, closed hat, falling
 Grave Tom and an inharmonic Séance Bell with a little echo. The kit is
 synthesized locally; it does not download or load samples.
 
@@ -75,7 +75,10 @@ synthesized locally; it does not download or load samples.
 - **Only this track** solos the drums. Otherwise all parts share the same
   tempo and play together. **Clear drum hits** doesn't touch the riffs,
   and one Undo restores the drum part. Loading the beat only works on
-  an empty drum grid.
+  an empty drum grid. The preset starts at the full song length and an
+  unedited Séance beat follows when you extend the riffs. Custom parts
+  stay put unless you choose **Fill drums to end**. Older two-bar links
+  still open unchanged; start a turn, then use **Fill drums to end**.
 - **Save tab** keeps your hits and strengths. MIDI carries **Haunted Drums**
   as its own track on General MIDI percussion channel 10. A DAW can play
   or replace those drum hits, but the browser's custom synth sounds do
@@ -165,7 +168,7 @@ Use Node 22+ and an installed esbuild binary (the tested version was
 `0.28.2`). From the repository:
 
 ```sh
-node scripts/pack-tab.mjs Tab-Phonograph-007.html /path/to/esbuild
+node scripts/pack-tab.mjs Tab-Phonograph-009.html /path/to/esbuild
 npm test
 ```
 
@@ -189,6 +192,9 @@ account, inbox, server-side song storage, public song directory, or
 automatic merge. A return carries a fingerprint of its immediate parent
 song for orientation, not proof of the sender's identity. For songs too
 large for the link, share a tab file instead.
+
+**Copy link** confirms when the browser reports a copy. If clipboard
+access is blocked, use **Select link**, then your device's Copy command.
 
 The same application runs at the HTTPS origin used for sharing and in
 the standalone offline HTML. To point an offline build at that origin,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {demoTab,editTab} from '../src/tab.mjs';
 import {seedDrums} from '../src/tab-drums.mjs';
 import {blankAnswer,sessionJson,sessionMidi} from '../src/tab-session.mjs';
-import {extractRiffFragment,MAX_RIFF_LINK,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
+import {copyRiffText,extractRiffFragment,MAX_RIFF_LINK,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
 
 const decode=fragment=>JSON.parse(Buffer.from(fragment.split('.')[1],'base64url'));
 const encode=value=>'#riff=v1.'+Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -48,4 +48,16 @@ test('listening links signal listening mode; malformed and oversize data refuse'
   assert.throws(()=>extractRiffFragment('https://anywhere.test/'));
   const dense={...lead,bars:16,notes:Array.from({length:512},(_,i)=>({step:Math.floor(i/4),string:i%4,fret:15,length:1}))};
   assert.throws(()=>riffFragment({lead:dense,answer:dense},{mode:'turn',name:'Too big'}),/save tab/i);
+});
+
+test('copy reports success only if a clipboard route worked',async()=>{
+  let written='';
+  const link='https://example.test/#riff=v1.example';
+  assert.equal(await copyRiffText(link,{copySelection:()=>true,writeText:async v=>{written=v;}}),true);
+  assert.equal(written,'');
+  assert.equal(await copyRiffText(link,{copySelection:()=>false,writeText:async v=>{written=v;}}),true);
+  assert.equal(written,link);
+  assert.equal(await copyRiffText(link,{copySelection:()=>{throw Error('unavailable');},
+    writeText:async()=>{throw Error('permission');}}),false);
+  assert.equal(await copyRiffText(link,{}),false);
 });

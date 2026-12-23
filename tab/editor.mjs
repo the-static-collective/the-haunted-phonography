@@ -5,8 +5,8 @@ import {answerChannel,blankAnswer,normalizeSession,resolveSession,sessionJson,se
 import {boxCells, cellKey, clearCells, copyCells, pasteCells} from '../src/tab-regions.mjs';
 import {draftAnswer, hearAnswer, keepAnswer} from '../src/tab-answer.mjs';
 import {createSound} from './audio.mjs';
-import {extractRiffFragment,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
-import {DRUM_STEPS,KIT,editDrums,normalizeDrums,seedDrums} from '../src/tab-drums.mjs';
+import {copyRiffText,extractRiffFragment,readRiff,riffFragment,songId} from '../src/tab-pass.mjs';
+import {DRUM_STEPS,KIT,canFillDrums,editDrums,fillDrums,normalizeDrums,seedDrums} from '../src/tab-drums.mjs';
 
 const $=id=>document.getElementById(id);
 const grid=$('grid');
@@ -22,6 +22,7 @@ const state={lead:demoTab(),answer:null,drums:null,track:'lead',name:'Demo riff'
   get tab(){return this.track==='lead'?this.lead:this.answer??blankAnswer(this.lead);}};
 const answerTab=()=>state.answer??blankAnswer(state.lead);
 const drums=()=>state.drums??{bars:state.lead.bars,hits:[]};
+const musicBars=({lead,answer}=state)=>Math.max(lead.bars,answer?.bars??0);
 let drumCursor={row:0,step:0};
 const drafts=new Map();
 const shareBase=document.querySelector('meta[name=riff-share-base]').content||
@@ -57,6 +58,9 @@ function snapshot() {
 function commitSession(changes) {
   if(locked)return false;
   const old=snapshot(), updated={...old,...changes};
+  if(updated.drums&&musicBars(updated)>musicBars(old)&&!Object.hasOwn(changes,'drums')&&
+    canFillDrums(updated.drums,musicBars(updated)))
+    updated.drums=fillDrums(updated.drums,musicBars(updated),{presetOnly:true});
   if(JSON.stringify(old)===JSON.stringify(updated)) return false;
   prior=[...prior.slice(-95),old];
   next=[];
@@ -248,6 +252,7 @@ function paint() {
   $('answer').disabled=state.track!=='lead';
   $('track-summary').textContent=reply?'Answer preview · not saved':
     `${state.lead.notes.length} original · ${state.answer?.notes.length??0} answer · ${drums().hits.length} drum hits`;
+  $('drum-fill').hidden=locked||!canFillDrums(state.drums,musicBars());
   $('reply-actions').hidden=!reply;
   $('answer').setAttribute('aria-expanded',String(Boolean(reply)));
   $('score-name').textContent=drumView?'HAUNTED DRUMS':state.name;
@@ -508,8 +513,13 @@ on('track-lead',()=>switchTrack('lead'));
 on('track-answer',()=>switchTrack('answer'));
 on('track-drums',()=>switchTrack('drums'));
 on('drum-seed',()=>{
-  if(commitSession({drums:seedDrums(drums())}))
-    message('Séance beat loaded. Press Play; Undo removes the beat.');
+  if(commitSession({drums:seedDrums(drums(),musicBars())}))
+    message(`Séance beat loaded across ${drums().bars} bars. Press Play; Undo removes the beat.`);
+});
+on('drum-fill',()=>{
+  finish();
+  if(canFillDrums(state.drums,musicBars())&&commitSession({drums:fillDrums(state.drums,musicBars())}))
+    message(`Drums now cover all ${drums().bars} bars. Undo restores the shorter beat.`);
 });
 on('drum-clear',()=>{
   if(commitSession({drums:{...drums(),hits:[]}}))
@@ -581,9 +591,11 @@ on('keep-reply',()=>{
   if(!reply)return;
   const nextTab=keepAnswer(state.lead,reply,answerTab());
   const first=reply.notes[0];
+  const oldHits=drums().hits.length;
   commitSession({answer:nextTab,track:'answer'});
   select({string:first.string,step:first.step});
-  message('Reply kept on track 2. One Undo takes it back out.');
+  message(drums().hits.length>oldHits?'Reply kept; Séance beat now covers the whole song. Undo restores both.':
+    'Reply kept on track 2. One Undo takes it back out.');
 });
 on('discard-reply',()=>{
   clearReply();
@@ -647,6 +659,7 @@ const riffMessage=s=>{$('riff-feedback').textContent=s;};
 function clearRiffOutput() {
   $('riff-result').hidden=true;
   $('riff-out').value='';
+  $('riff-copy').textContent='Copy link';
 }
 function presentRiff() {
   if(!location.hash.startsWith('#riff=')) return;
@@ -706,15 +719,29 @@ async function makeRiffLink(mode) {
 }
 on('make-turn-link',()=>makeRiffLink('turn'));
 on('make-listen-link',()=>makeRiffLink('listen'));
-on('riff-copy',async ()=>{
+function selectRiffOutput() {
   const output=$('riff-out');
-  if(!output.value)return;
+  output.focus();
   output.select();
-  try {
-    if(navigator.clipboard)await navigator.clipboard.writeText(output.value);
-    else if(!document.execCommand('copy'))throw new Error('clipboard');
-    riffMessage('Copied. Paste the link where you want to send it.');
-  } catch {riffMessage('Link selected. Press Ctrl+C or ⌘C to copy it.');}
+  output.setSelectionRange(0,output.value.length);
+  return output.value;
+}
+on('riff-select',()=>{
+  selectRiffOutput();
+  riffMessage('Full link selected. Use your device’s Copy command.');
+});
+on('riff-copy',async ()=>{
+  const value=selectRiffOutput();
+  if(!value)return;
+  const copied=await copyRiffText(value,{
+    copySelection:()=>document.execCommand('copy'),
+    writeText:navigator.clipboard?v=>navigator.clipboard.writeText(v):null
+  });
+  if($('riff-out').value!==value)return;
+  $('riff-copy').textContent=copied?'Copied ✓':'Copy link';
+  if(!copied)selectRiffOutput();
+  riffMessage(copied?'Copied. Paste the link where you want to send it.':
+    'Automatic copy was blocked. Full link selected; use Ctrl+C, ⌘C or your device’s Copy command.');
 });
 on('riff-name',clearRiffOutput,'input');
 on('riff-open',e=>{

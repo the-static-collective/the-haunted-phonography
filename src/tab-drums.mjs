@@ -46,13 +46,44 @@ const beat={
   tom:[[15,'ghost']],
   bell:[[14,'ghost']]
 };
-export function seedDrums(value) {
+function seance(bars) {
+  const hits=[];
+  for(let offset=0;offset<bars*DRUM_STEPS;offset+=32){
+    for(const shift of [0,16])for(const [voice,cells] of Object.entries(beat))
+      for(const [step,level] of cells)hits.push({step:offset+shift+step,voice,level});
+    hits.push({step:offset+31,voice:'bell',level:'accent'});
+  }
+  return normalizeDrums({bars,hits:hits.filter(h=>h.step<bars*DRUM_STEPS)});
+}
+export function seedDrums(value,bars=value?.bars) {
   const part=normalizeDrums(value);
   if(part.hits.length) throw new RangeError('The drum track already has hits. Clear it first to load the Séance beat.');
-  const hits=[0,16].flatMap(offset=>Object.entries(beat).flatMap(([voice,cells])=>
-    cells.map(([step,level])=>({step:step+offset,voice,level}))));
-  hits.push({step:31,voice:'bell',level:'accent'});
-  return normalizeDrums({bars:Math.max(2,part.bars),hits});
+  return seance(Math.max(2,part.bars,bars));
+}
+
+function isSeance(part) {
+  const written=JSON.stringify(part.hits);
+  return written===JSON.stringify(seance(part.bars).hits)||
+    written===JSON.stringify(seance(Math.min(2,part.bars)).hits);
+}
+
+export function canFillDrums(value,bars) {
+  if(!value||!value.hits.length)return false;
+  return value.bars<bars||(isSeance(value)&&value.hits.length!==seance(value.bars).hits.length);
+}
+
+export function fillDrums(value,bars,{presetOnly=false}={}) {
+  const part=normalizeDrums(value);
+  const target=Math.max(part.bars,bars);
+  if(!Number.isInteger(target)||target>MAX_BARS)throw new RangeError('Too many drum bars.');
+  if(!part.hits.length)return part;
+  if(isSeance(part))return seance(target);
+  if(presetOnly||part.bars===target)return part;
+  const hits=[...part.hits], width=part.bars*DRUM_STEPS;
+  for(let offset=width;offset<target*DRUM_STEPS;offset+=width)
+    for(const hit of part.hits)if(offset+hit.step<target*DRUM_STEPS)
+      hits.push({...hit,step:offset+hit.step});
+  return normalizeDrums({bars:target,hits});
 }
 
 export function resolveDrums(value,lead) {

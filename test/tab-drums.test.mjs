@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {editDrums,normalizeDrums,resolveDrums,seedDrums} from '../src/tab-drums.mjs';
+import {canFillDrums,editDrums,fillDrums,normalizeDrums,resolveDrums,seedDrums} from '../src/tab-drums.mjs';
 import {blankTab} from '../src/tab.mjs';
 import {sessionJson,sessionMidi,sessionReceipt} from '../src/tab-session.mjs';
 import {createHash} from 'node:crypto';
@@ -35,4 +35,31 @@ test('Séance seed is deterministic, projects a quiet/authored ghost hit, and re
   assert.equal(receipt.tabSha256,sha(sessionJson(s)));
   assert.equal(receipt.midiSha256,sha(sessionMidi(s)));
   assert.deepEqual(receipt.tracks,['Original','Haunted Drums']);
+});
+
+test('an unedited Séance beat extends with a longer riff, without changing the first two bars',()=>{
+  const two=seedDrums(empty),four=fillDrums(two,4,{presetOnly:true});
+  assert.equal(four.hits.length,66);
+  assert.deepEqual(four.hits.slice(0,33),two.hits);
+  assert.deepEqual(four.hits.slice(33),two.hits.map(h=>({...h,step:h.step+32})));
+  assert.deepEqual(four,seedDrums(empty,4));
+  const oldFour={...two,bars:4};
+  assert.equal(canFillDrums(oldFour,4),true);
+  assert.deepEqual(fillDrums(oldFour,4),four);
+  assert.equal(canFillDrums(four,4),false);
+  assert.equal(resolveDrums(four,blankTab()).endTick,7680);
+});
+
+test('custom drum edits are not auto-expanded; explicit repeat preserves the source pattern',()=>{
+  const beat=editDrums(seedDrums(empty),{step:1,voice:'tom',level:'accent'});
+  assert.deepEqual(fillDrums(beat,5,{presetOnly:true}),beat);
+  assert.equal(canFillDrums(beat,5),true);
+  const full=fillDrums(beat,5);
+  assert.equal(full.bars,5);
+  assert.deepEqual(full.hits.slice(0,beat.hits.length),beat.hits);
+  assert.deepEqual(full.hits.slice(beat.hits.length,2*beat.hits.length),
+    beat.hits.map(h=>({...h,step:h.step+32})));
+  assert.ok(full.hits.every(h=>h.step<80));
+  assert.equal(canFillDrums({...beat,bars:5},5),false);
+  assert.throws(()=>fillDrums(beat,17),/too many/iu);
 });
