@@ -10,6 +10,7 @@ import {stageSource,planStage,makeStagePackage,stageParts} from '../src/tab-stag
 import {initMusicDoor} from './music-door-ui.mjs';
 import {normalizeInstrument} from '../src/instrument-foundry.mjs';
 import {initClipDoor} from './clip-ui.mjs';
+import {initTuner} from './tuner-ui.mjs';
 import {initBandmate} from './bandmate-ui.mjs';
 import {initSongGrove} from './grove-ui.mjs';
 import {initFoundry} from './foundry-ui.mjs';
@@ -1008,6 +1009,7 @@ const musicDoor=initMusicDoor({play:sidePlay,stop:()=>sound.stop(),download,
   }
 });
 initBandmate({play:sidePlay,stop:()=>sound.stop(),download});
+initTuner({getTuning:()=>state.track==='drums'?state.lead.tuning:state.tab.tuning,getString:()=>state.track==='drums'?0:here.string,stopPlayback:()=>sound.stop()});
 initClipDoor({play:sidePlay,stop:()=>sound.stop(),download,sendMidi:musicDoor.load});
 initSongGrove({play:sidePlay,stop:()=>sound.stop(),download,snapshot:()=>{finish();return snapshot();},
   edit:(s,name)=>{finish();resetSelection();commitSession({...s,drums:s.drums??null,extra:s.extra??null,track:'lead',name});
