@@ -58,12 +58,52 @@ function fundamentalFraction(frame,weights,frequency,rate){
   }
   return energy?2*(re*re+im*im)/(weightSum*energy):0;
 }
+// Shared YIN candidate before MIDI quantization. Tuning is measurement, not a note proposal.
+function measurePeriod(frame,rate,minLag,maxLag,curve,weights){
+  const compare=frame.length-maxLag;
+  if(compare<=0)return null;
+  let cumulative=0;
+  curve[0]=1;
+  for(let tau=1;tau<=maxLag;tau++){
+    let sum=0;
+    for(let i=0;i<compare;i++){const d=frame[i]-frame[i+tau];sum+=d*d;}
+    cumulative+=sum;curve[tau]=cumulative>0?sum*tau/cumulative:1;
+  }
+  let lag=0;
+  for(let t=minLag;t<maxLag;t++){
+    if(curve[t]<.16){
+      while(t+1<maxLag&&curve[t+1]<curve[t])t++;
+      lag=t;break;
+    }
+  }
+  if(!lag)return null;
+  const a=curve[lag-1],b=curve[lag],c=curve[lag+1];
+  const den=a-2*b+c;
+  const adjusted=lag+(den===0?0:clamp(.5*(a-c)/den,-.5,.5));
+  const frequency=rate/adjusted;
+  return {frequency,b,fundamental:fundamentalFraction(frame,weights,frequency,rate)};
+}
+
+// Returns a continuous estimate on a bounded 96 ms PCM window, or no pitch.
+export function estimateLivePitch(samples,sampleRate){
+  if(!(samples instanceof Float32Array)||!Number.isInteger(sampleRate)||sampleRate<8000||sampleRate>192000||
+     samples.length>sampleRate||samples.length<Math.ceil(sampleRate*.096))return {reason:'insufficient'};
+  for(const x of samples)if(!Number.isFinite(x))return {reason:'ambiguous'};
+  const {samples:ds,rate}=downsample(samples,sampleRate);
+  const size=Math.round(rate*.096),frame=ds.subarray(ds.length-size);
+  if(rms(frame)<MIN_RMS)return {reason:'silent'};
+  const min=40,max=1500,minLag=Math.max(2,Math.floor(rate/max)),maxLag=Math.ceil(rate/min)+1;
+  const weights=Float64Array.from(frame,(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(size-1)));
+  const m=measurePeriod(frame,rate,minLag,maxLag,new Float64Array(maxLag+1),weights);
+  if(!m||m.frequency<min||m.frequency>max||m.fundamental<.15)return {reason:'ambiguous'};
+  return {reason:'voiced',frequency:m.frequency,confidence:round3(clamp(1-m.b,0,1))};
+}
+
 function pitchTracker(samples,rate,gate){
   const hop=Math.max(1,Math.round(rate*HOP_MS/1000));
   const window=Math.round(rate*WINDOW_MS/1000);
   const minLag=Math.max(2,Math.floor(rate/MAX_HZ));
   const maxLag=Math.ceil(rate/MIN_HZ)+1;
-  const compare=window-maxLag;
   const frame=new Float32Array(window),curve=new Float64Array(maxLag+1);
   const weights=Float64Array.from(frame,(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(window-1)));
   const observations=[];
@@ -75,29 +115,13 @@ function pitchTracker(samples,rate,gate){
     if(level<gate){rejected('silent');continue;}
     const base=center-Math.floor(window/2);
     for(let i=0;i<window;i++)frame[i]=samples[base+i]??0;
-    let cumulative=0;
-    curve[0]=1;
-    for(let tau=1;tau<=maxLag;tau++){
-      let sum=0;
-      for(let i=0;i<compare;i++){const d=frame[i]-frame[i+tau];sum+=d*d;}
-      cumulative+=sum;curve[tau]=cumulative>0?sum*tau/cumulative:1;
-    }
-    let lag=0;
-    for(let t=minLag;t<maxLag;t++){
-      if(curve[t]<.16){
-        while(t+1<maxLag&&curve[t+1]<curve[t])t++;
-        lag=t;break;
-      }
-    }
-    if(!lag){rejected('ambiguous');continue;}
-    const a=curve[lag-1],b=curve[lag],c=curve[lag+1];
-    const den=a-2*b+c;
-    const adjusted=lag+(den===0?0:clamp(.5*(a-c)/den,-.5,.5));
-    const frequency=rate/adjusted;
+    const m=measurePeriod(frame,rate,minLag,maxLag,curve,weights);
+    if(!m){rejected('ambiguous');continue;}
+    const {frequency,b,fundamental}=m;
     const exactMidi=69+12*Math.log2(frequency/440),note=Math.round(exactMidi);
     const cents=Math.abs(exactMidi-note)*100;
     if(frequency<MIN_HZ||frequency>MAX_HZ||note<0||note>127||cents>43||
-       fundamentalFraction(frame,weights,frequency,rate)<.15){
+       fundamental<.15){
       rejected('ambiguous');continue;
     }
     // Confidence indicates detector agreement, not calibrated probability.

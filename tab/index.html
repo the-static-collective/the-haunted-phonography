@@ -33,6 +33,7 @@
       <button id="play" class="primary" type="button">Play</button>
       <label class="loop"><input id="solo" type="checkbox"> Only this track</label>
       <button id="stop" type="button">Stop</button>
+      <button id="tuner-open" class="outline" type="button" aria-haspopup="dialog">Tuner</button>
       <label class="loop"><input id="loop" type="checkbox"> Loop</label>
       <label class="control" id="tempo-control">Tempo <input id="tempo" type="number" min="35" max="300" aria-label="Tempo in BPM"> BPM</label>
       <label class="control" id="instrument-control">Instrument <select id="instrument" aria-label="Instrument">
@@ -246,6 +247,17 @@
     <p id="door-status" role="status"></p>
     <p class="hint">Pitches are read from MIDI; fingerings are proposals. This editor uses eighth-note steps at a chosen tempo. Timing changes are shown before adoption. Type 0/1 with constant tempo; no pitch bends, sustain, GM percussion translation or tempo maps. Save the full song file for extra instruments.</p>
   </details>
+  <dialog id="tuner-dialog" class="tuner" aria-labelledby="tuner-heading">
+    <div class="tuner-head"><div><p class="eyebrow">THE LISTENING STRING</p><h2 id="tuner-heading">Tuner</h2></div><button id="tuner-close" type="button">Close</button></div>
+    <label class="control">Target <select id="tuner-target" aria-label="Target string"></select></label>
+    <p id="tuner-goal"></p>
+    <div class="tuner-readout"><output id="tuner-note">–</output><p id="tuner-cents"></p></div>
+    <div id="tuner-meter" aria-hidden="true" data-state="quiet"><span id="tuner-needle"></span></div>
+    <div class="tuner-labels"><span>FLAT</span><span>0</span><span>SHARP</span></div>
+    <p id="tuner-result">Pluck one string.</p>
+    <div class="tools"><button id="tuner-start" class="primary" type="button">Start listening</button><button id="tuner-stop" type="button">Stop mic</button><button id="tuner-reference" type="button">Play target</button></div>
+    <p id="tuner-status" role="status"></p><p class="hint">Local microphone only. No recording or score changes. One string at a time.</p>
+  </dialog>
   <details id="clip-door" class="riff-panel" aria-label="Record a Clip">
     <summary>Record a Clip · preserve or translate</summary>
     <p>Record once, then keep the actual sound or turn a single-note melody into a MIDI proposal. Both are yours.</p>

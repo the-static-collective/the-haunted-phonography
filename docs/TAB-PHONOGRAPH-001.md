@@ -31,6 +31,12 @@ notes in the same column on different strings play together.
   add Answer or Haunted Drums. **Save receipt** records the
   tab, performance and MIDI hashes.
 
+## Tune your instrument
+
+Use Tuner to listen to one string or play a local reference pitch. See
+[The Listening String](TAB-PHONOGRAPH-016.md) for microphone permissions,
+supported tunings and verification.
+
 ## Let a riff answer back
 
 Select a lick of up to two bars, with at least two note starts, and press
